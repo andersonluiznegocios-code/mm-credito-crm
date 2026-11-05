@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MM Crédito — WhatsApp</title>
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="style.css">
+<style>
+  .wa-shell { display:grid; grid-template-columns: 340px 1fr; height: calc(100vh - 77px); }
+  .wa-lista { border-right:1px solid #2a3868; background:var(--charcoal); display:flex; flex-direction:column; min-height:0; }
+  .wa-filtros { display:flex; gap:6px; padding:12px; border-bottom:1px solid #2a3868; flex-wrap:wrap; }
+  .wa-filtro { flex:1; padding:8px 6px; border-radius:6px; border:1px solid #2a3868; background:transparent; color:var(--muted); cursor:pointer; font-size:12px; white-space:nowrap; }
+  .wa-filtro.ativo { border-color:var(--gold); color:var(--gold); background:rgba(212,175,55,0.12); font-weight:bold; }
+  .wa-filtro .n { display:inline-block; min-width:18px; margin-left:4px; padding:0 5px; border-radius:9px; background:var(--gold); color:var(--black); font-size:11px; }
+  .wa-busca { padding:0 12px 12px; border-bottom:1px solid #2a3868; }
+  .wa-busca input { width:100%; padding:8px; font-size:13px; }
+  .wa-itens { overflow-y:auto; flex:1; }
+  .wa-item { padding:12px 14px; border-bottom:1px solid #1f2b55; cursor:pointer; }
+  .wa-item:hover { background:rgba(212,175,55,0.06); }
+  .wa-item.sel { background:rgba(212,175,55,0.14); border-left:3px solid var(--gold); }
+  .wa-item .l1 { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .wa-item .nome { font-weight:bold; font-size:14px; color:var(--white); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .wa-item .hora { font-size:11px; color:var(--muted); white-space:nowrap; }
+  .wa-item .l2 { font-size:12px; color:var(--muted); margin-top:4px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .wa-item .naolidas { background:var(--success); color:#fff; border-radius:10px; padding:0 7px; font-size:11px; font-weight:bold; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:9px; font-size:10px; font-weight:bold; letter-spacing:.5px; }
+  .tag.QUENTE { background:#5a1a12; color:#ff8a65; border:1px solid #ff7043; }
+  .tag.MORNO { background:#4a3b00; color:var(--gold-soft); border:1px solid var(--gold); }
+  .tag.FRIO { background:#132a4a; color:#8ab4f8; border:1px solid #5b8def; }
+  .tag.robo { background:#263166; color:#b8c2ea; }
+  .tag.humano { background:#143f14; color:#7be07b; }
+  .tag.erro { background:#5a1a12; color:#ffb4a8; }
+
+  .wa-conversa { display:flex; flex-direction:column; min-height:0; }
+  .wa-vazio { margin:auto; color:var(--muted); text-align:center; padding:30px; }
+  .wa-topo { padding:14px 20px; border-bottom:1px solid #2a3868; background:var(--charcoal); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:center; }
+  .wa-topo .titulo { font-size:17px; font-weight:bold; color:var(--white); }
+  .wa-topo .sub { font-size:12px; color:var(--muted); margin-top:2px; }
+  .wa-acoes { display:flex; gap:8px; flex-wrap:wrap; }
+  .wa-acoes button { padding:7px 12px; font-size:12px; }
+  .wa-ficha { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px 16px; padding:12px 20px; background:var(--card); border-bottom:1px solid #2a3868; font-size:12px; }
+  .wa-ficha div span { display:block; color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.5px; }
+  .wa-ficha div b { color:var(--offwhite); font-weight:normal; }
+  .wa-ficha .resumo { grid-column:1/-1; }
+  .wa-msgs { flex:1; overflow-y:auto; padding:18px 20px; display:flex; flex-direction:column; gap:6px; background:var(--black); }
+  .balao { max-width:72%; padding:8px 12px; border-radius:10px; font-size:14px; line-height:1.45; white-space:pre-wrap; word-wrap:break-word; }
+  .balao .meta { font-size:10px; color:var(--muted); margin-top:4px; text-align:right; }
+  .balao.cliente { align-self:flex-start; background:var(--card); border:1px solid #2a3868; border-top-left-radius:2px; }
+  .balao.bia { align-self:flex-end; background:#1e2f63; border:1px solid #3a4f94; border-top-right-radius:2px; }
+  .balao.consultor, .balao.app { align-self:flex-end; background:#3d3410; border:1px solid var(--gold); border-top-right-radius:2px; }
+  .balao img { max-width:240px; max-height:260px; border-radius:6px; display:block; margin-bottom:4px; cursor:pointer; }
+  .balao a { color:var(--gold-soft); }
+  .dia { align-self:center; font-size:11px; color:var(--muted); background:var(--charcoal); padding:3px 10px; border-radius:10px; margin:8px 0; }
+  .wa-aviso { padding:8px 20px; font-size:12px; background:#4a3b00; color:var(--gold-soft); border-top:1px solid var(--gold); }
+  .wa-aviso.erro { background:#5a1a12; color:#ffb4a8; border-color:var(--danger); }
+  .wa-resposta { display:flex; gap:10px; padding:12px 20px; border-top:1px solid #2a3868; background:var(--charcoal); }
+  .wa-resposta textarea { flex:1; resize:none; height:56px; padding:10px; font-size:14px; font-family:inherit; }
+  .voltar { color:var(--gold); text-decoration:none; font-size:13px; }
+  @media (max-width: 820px) {
+    .wa-shell { grid-template-columns: 1fr; height:auto; }
+    .wa-lista { max-height:45vh; }
+    .wa-conversa { height:80vh; }
+    .balao { max-width:88%; }
+  }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand"><img src="logo.png" alt="MM Crédito"></div>
+    <div style="display:flex; align-items:center; gap:16px;">
+      <a class="voltar" id="linkVoltar" href="consultor.html">← Voltar ao CRM</a>
+      <span class="who" id="whoami"></span>
+      <button onclick="logout()">Sair</button>
+    </div>
+  </div>
+
+  <div class="wa-shell">
+    <div class="wa-lista">
+      <div class="wa-filtros">
+        <button class="wa-filtro ativo" data-filtro="atender">Pra atender<span class="n" id="nAtender">0</span></button>
+        <button class="wa-filtro" data-filtro="robo">Bia atendendo</button>
+        <button class="wa-filtro" data-filtro="todas">Todas</button>
+      </div>
+      <div class="wa-busca"><input type="text" id="busca" placeholder="Buscar nome, órgão ou número"></div>
+      <div class="wa-itens" id="lista"><div class="wa-vazio">Carregando…</div></div>
+    </div>
+
+    <div class="wa-conversa" id="painel">
+      <div class="wa-vazio">Escolha uma conversa ao lado.<br><br>Quando a Bia passar um cliente, ele aparece em <b>Pra atender</b> com um aviso sonoro.</div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script>
+    let PERFIL = null;
+    let CONVERSAS = [];
+    let NOMES = {};
+    let FILTRO = "atender";
+    let SEL = null;           // id da conversa aberta
+    let MSGS = [];
+    const URLS = {};          // cache de links assinados das mídias
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const tel = (w) => { const d = String(w || "").replace(/^55/, ""); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : w; };
+    const hora = (iso) => {
+      if (!iso) return "";
+      const d = new Date(iso), hoje = new Date();
+      return d.toDateString() === hoje.toDateString()
+        ? d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+        : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+    };
+    const titulo = (c) => c.nome || c.nome_whatsapp || tel(c.wa_id);
+    const precisaAtender = (c) => c.modo === "humano" && (c.etapa === "transferido" || c.nao_lidas > 0);
+
+    function beep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [0, 0.18].forEach((t) => {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+          g.gain.setValueAtTime(0.15, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.15);
+          o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.16);
+        });
+      } catch (e) {}
+    }
+
+    // ---------- Lista ----------
+    async function carregarConversas() {
+      const { data, error } = await supabaseClient.from("wa_conversas").select("*").order("ultima_msg_em", { ascending: false }).limit(300);
+      if (error) { document.getElementById("lista").innerHTML = `<div class="wa-vazio">Erro: ${esc(error.message)}<br>Rodou o SQL da Bia no Supabase?</div>`; return; }
+      CONVERSAS = data || [];
+      desenharLista();
+    }
+
+    function desenharLista() {
+      const q = document.getElementById("busca").value.trim().toLowerCase();
+      document.getElementById("nAtender").textContent = CONVERSAS.filter(precisaAtender).length;
+      const itens = CONVERSAS
+        .filter((c) => FILTRO === "todas" || (FILTRO === "robo" ? c.modo === "robo" : precisaAtender(c)))
+        .filter((c) => !q || [c.nome, c.nome_whatsapp, c.orgao, c.wa_id].some((v) => String(v || "").toLowerCase().includes(q)));
+      const el = document.getElementById("lista");
+      if (!itens.length) {
+        el.innerHTML = `<div class="wa-vazio">${FILTRO === "atender" ? "Nenhum cliente esperando consultor agora." : "Nenhuma conversa aqui."}</div>`;
+        return;
+      }
+      el.innerHTML = itens.map((c) => `
+        <div class="wa-item ${c.id === SEL ? "sel" : ""}" onclick="abrir(${c.id})">
+          <div class="l1"><div class="nome">${esc(titulo(c))}</div><div class="hora">${hora(c.ultima_msg_em)}</div></div>
+          <div class="l2">
+            ${c.temperatura ? `<span class="tag ${c.temperatura}">${c.temperatura}</span>` : ""}
+            <span class="tag ${c.modo === "robo" ? "robo" : "humano"}">${c.modo === "robo" ? "BIA" : c.modo === "humano" ? "CONSULTOR" : "ENCERRADA"}</span>
+            ${c.ultimo_erro ? `<span class="tag erro" title="${esc(c.ultimo_erro)}">ERRO</span>` : ""}
+            <span>${esc(c.orgao || tel(c.wa_id))}</span>
+            ${c.nao_lidas > 0 && c.modo !== "robo" ? `<span class="naolidas">${c.nao_lidas}</span>` : ""}
+          </div>
+        </div>`).join("");
+    }
+
+    document.querySelectorAll(".wa-filtro").forEach((b) => b.addEventListener("click", () => {
+      document.querySelectorAll(".wa-filtro").forEach((x) => x.classList.remove("ativo"));
+      b.classList.add("ativo"); FILTRO = b.dataset.filtro; desenharLista();
+    }));
+    document.getElementById("busca").addEventListener("input", desenharLista);
+
+    // ---------- Conversa ----------
+    async function abrir(id) {
+      SEL = id;
+      desenharLista();
+      const { data } = await supabaseClient.from("wa_mensagens").select("*").eq("conversa_id", id).order("id").limit(500);
+      MSGS = data || [];
+      desenharPainel();
+      const c = CONVERSAS.find((x) => x.id === id);
+      if (c && c.nao_lidas > 0 && c.modo !== "robo") { supabaseClient.rpc("wa_marcar_lida", { p_conversa_id: id }); c.nao_lidas = 0; desenharLista(); }
+    }
+
+    async function urlMidia(path) {
+      if (URLS[path]) return URLS[path];
+      const { data } = await supabaseClient.storage.from("whatsapp-midias").createSignedUrl(path, 3600);
+      URLS[path] = data?.signedUrl || "";
+      return URLS[path];
+    }
+
+    function desenharPainel() {
+      const c = CONVERSAS.find((x) => x.id === SEL);
+      if (!c) return;
+      const campo = (rot, v) => `<div><span>${rot}</span><b>${esc(v || "—")}</b></div>`;
+      const fora24h = c.ultima_msg_cliente_em && (Date.now() - new Date(c.ultima_msg_cliente_em)) > 24 * 3600 * 1000;
+      let ultimoDia = "";
+      const baloes = MSGS.map((m) => {
+        const d = new Date(m.criado_em).toLocaleDateString("pt-BR");
+        const sep = d !== ultimoDia ? `<div class="dia">${d}</div>` : "";
+        ultimoDia = d;
+        const quem = { cliente: "", bia: "Bia", consultor: NOMES[m.consultor_id] || "Consultor", app: "App do celular" }[m.autor];
+        const midia = m.midia_path
+          ? (String(m.midia_mime || "").startsWith("image/")
+              ? `<img data-path="${esc(m.midia_path)}" alt="imagem">`
+              : `<a href="#" data-path="${esc(m.midia_path)}">📎 Abrir arquivo</a><br>`)
+          : "";
+        const status = m.direcao === "saida" ? ({ read: " ✓✓ lida", delivered: " ✓✓", sent: " ✓", failed: " ⚠ falhou" }[m.status] || "") : "";
+        return `${sep}<div class="balao ${m.autor}">${midia}${esc(m.texto || (m.midia_path ? "" : ""))}<div class="meta">${quem ? esc(quem) + " · " : ""}${new Date(m.criado_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}${status}</div></div>`;
+      }).join("");
+
+      document.getElementById("painel").innerHTML = `
+        <div class="wa-topo">
+          <div>
+            <div class="titulo">${esc(titulo(c))} ${c.temperatura ? `<span class="tag ${c.temperatura}">${c.temperatura}</span>` : ""}</div>
+            <div class="sub">${esc(tel(c.wa_id))} · ${c.modo === "robo" ? "Bia está atendendo" : c.modo === "humano" ? "Com consultor" + (c.atribuido_a ? ": " + esc(NOMES[c.atribuido_a] || "") : "") : "Encerrada"}</div>
+          </div>
+          <div class="wa-acoes">
+            ${c.modo !== "humano" || c.atribuido_a !== PERFIL.id ? `<button class="btn" onclick="mudarModo('humano')">✋ Assumir</button>` : ""}
+            ${c.modo !== "robo" ? `<button class="btn secondary" onclick="mudarModo('robo')">🤖 Devolver pra Bia</button>` : ""}
+            ${c.modo !== "encerrado" ? `<button class="btn secondary" onclick="mudarModo('encerrado')">✔ Encerrar</button>` : ""}
+            <a class="btn secondary" style="text-decoration:none; padding:7px 12px; font-size:12px; border:1px solid var(--gold); border-radius:6px; color:var(--gold);" href="https://wa.me/${esc(c.wa_id)}" target="_blank" rel="noopener">Abrir no WhatsApp</a>
+          </div>
+        </div>
+        <div class="wa-ficha">
+          ${campo("Nome", c.nome)}${campo("Órgão", c.orgao)}${campo("Situação", c.situacao)}${campo("Interesse", c.interesse)}
+          ${campo("Contracheque", c.contracheque)}${campo("Melhor horário", c.melhor_horario)}${campo("CPF", c.cpf)}${campo("Motivo", c.motivo_transferencia)}
+          <div class="resumo"><span>Resumo da Bia</span><b>${esc(c.resumo || "—")}</b></div>
+        </div>
+        <div class="wa-msgs" id="msgs">${baloes || '<div class="wa-vazio">Sem mensagens.</div>'}</div>
+        ${c.ultimo_erro ? `<div class="wa-aviso erro">⚠ A Bia teve um erro na última resposta: ${esc(c.ultimo_erro)}</div>` : ""}
+        ${fora24h ? `<div class="wa-aviso">O cliente não manda mensagem há mais de 24h. A Meta só permite mensagem modelo (template) até ele responder de novo.</div>` : ""}
+        <div class="wa-resposta">
+          <textarea id="txt" placeholder="Escreva como consultor… (Enter envia, Shift+Enter quebra linha). Ao enviar, a Bia sai da conversa."></textarea>
+          <button class="btn" id="btnEnviar">Enviar</button>
+        </div>`;
+
+      const box = document.getElementById("msgs");
+      box.scrollTop = box.scrollHeight;
+      box.querySelectorAll("[data-path]").forEach(async (el) => {
+        const u = await urlMidia(el.dataset.path);
+        if (el.tagName === "IMG") { el.src = u; el.onclick = () => window.open(u, "_blank"); el.onload = () => { box.scrollTop = box.scrollHeight; }; }
+        else { el.href = u; el.target = "_blank"; }
+      });
+      const txt = document.getElementById("txt");
+      txt.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } });
+      document.getElementById("btnEnviar").addEventListener("click", enviar);
+    }
+
+    async function mudarModo(modo) {
+      const c = CONVERSAS.find((x) => x.id === SEL);
+      if (!c) return;
+      if (modo === "robo" && !confirm("A Bia volta a responder este cliente sozinha. Confirma?")) return;
+      const upd = { modo };
+      if (modo === "humano") upd.atribuido_a = PERFIL.id;
+      if (modo === "robo") upd.atribuido_a = null;
+      const { error } = await supabaseClient.from("wa_conversas").update(upd).eq("id", c.id);
+      if (error) { alert("Erro: " + error.message); return; }
+      Object.assign(c, upd);
+      desenharLista(); desenharPainel();
+    }
+
+    async function enviar() {
+      const txt = document.getElementById("txt");
+      const texto = txt.value.trim();
+      if (!texto || !SEL) return;
+      const btn = document.getElementById("btnEnviar");
+      btn.disabled = true; btn.textContent = "Enviando…";
+      const { error } = await supabaseClient.functions.invoke("whatsapp-bia", { body: { acao: "enviar", conversa_id: SEL, texto } });
+      btn.disabled = false; btn.textContent = "Enviar";
+      if (error) {
+        let msg = error.message;
+        try { const j = await error.context.json(); msg = j.erro || msg; } catch (e) {}
+        alert("Não enviou: " + msg);
+        return;
+      }
+      txt.value = "";
+    }
+
+    // ---------- Tempo real ----------
+    function ouvirMudancas() {
+      supabaseClient.channel("wa-bia")
+        .on("postgres_changes", { event: "*", schema: "public", table: "wa_conversas" }, (p) => {
+          const nova = p.new;
+          if (!nova || !nova.id) return;
+          const i = CONVERSAS.findIndex((x) => x.id === nova.id);
+          const antes = i >= 0 ? CONVERSAS[i] : null;
+          if (antes && !precisaAtender(antes) && precisaAtender(nova)) { beep(); document.title = "🔔 Cliente esperando — MM Crédito"; }
+          if (i >= 0) CONVERSAS[i] = nova; else CONVERSAS.unshift(nova);
+          CONVERSAS.sort((a, b) => new Date(b.ultima_msg_em) - new Date(a.ultima_msg_em));
+          desenharLista();
+          if (nova.id === SEL) desenharPainel();
+        })
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "wa_mensagens" }, (p) => {
+          if (p.new.conversa_id !== SEL) return;
+          if (!MSGS.some((m) => m.id === p.new.id)) { MSGS.push(p.new); desenharPainel(); }
+        })
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "wa_mensagens" }, (p) => {
+          const m = MSGS.find((x) => x.id === p.new.id);
+          if (m) { Object.assign(m, p.new); desenharPainel(); }
+        })
+        .subscribe();
+      window.addEventListener("focus", () => { document.title = "MM Crédito — WhatsApp"; });
+    }
+
+    (async () => {
+      const r = await exigirLogin();
+      if (!r) return;
+      PERFIL = r.profile;
+      document.getElementById("whoami").textContent = PERFIL.nome || "";
+      document.getElementById("linkVoltar").href = PERFIL.role === "admin" ? "admin.html" : "consultor.html";
+      const { data: perfis } = await supabaseClient.from("profiles").select("id, nome");
+      (perfis || []).forEach((p) => { NOMES[p.id] = p.nome; });
+      await carregarConversas();
+      ouvirMudancas();
+      setInterval(carregarConversas, 60000); // garantia caso o tempo real caia
+    })();
+  </script>
+</body>
+</html>
