@@ -68,7 +68,7 @@ Rotas.operacoes = {
     if (p.convenio) qy = qy.eq("convenio_id", p.convenio);
     if (p.situacao) qy = qy.eq("situacao", p.situacao);
     if (p.op) qy = qy.eq("operador_id", p.op);
-    if (p.minhas) qy = qy.eq("operador_id", S.eu.id);
+    if (p.minhas) qy = qy.or(`operador_id.eq.${S.eu.id},vendedor_id.eq.${S.eu.id}`);
     if (p.cpf) qy = qy.eq("sis_clientes.cpf", soDig(p.cpf).padStart(11, "0"));
     $("#oRes").innerHTML = tabelaOperacoes(await q(qy.order("id", { ascending: false }).limit(2000)));
   },

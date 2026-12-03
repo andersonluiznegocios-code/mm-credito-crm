@@ -193,7 +193,7 @@ const ContratoAbas = {
   },
 
   async documentos(el, c) {
-    const docs = await q(sb.from("sis_documentos").select("*").or(`contrato_id.eq.${c.id},and(cliente_id.eq.${c.cliente_id},contrato_id.is.null)`).order("criado_em", { ascending: false }));
+    const docs = await q(sb.from("sis_documentos").select("*").or(`contrato_id.eq.${c.id}${c.operacao_id ? `,operacao_id.eq.${c.operacao_id}` : ""},and(cliente_id.eq.${c.cliente_id},contrato_id.is.null,operacao_id.is.null)`).order("criado_em", { ascending: false }));
     const itens = await q(sb.from("sis_checklist_itens").select("*").eq("ativo", true).order("ordem"));
     el.innerHTML = `<div class="painel"><div class="cab">Documentos digitalizados</div>
       <table class="grade"><thead><tr><th>Documento</th><th>Arquivo</th><th>Data</th><th>Usuário</th><th>Tipo</th><th class="num">Tamanho</th><th></th></tr></thead><tbody>
@@ -271,7 +271,9 @@ Rotas.operacao = {
     const [o] = await q(sb.from("sis_operacoes").select("*, sis_clientes(*), sis_vinculos(*)").eq("id", p.id));
     if (!o) { el.innerHTML = '<div class="vazio">Operação não encontrada.</div>'; return; }
     const cts = await q(sb.from("sis_contratos").select(SEL_CONTRATO).eq("operacao_id", o.id).order("id"));
-    const oc = await q(sb.from("sis_ocorrencias").select("*").eq("operacao_id", o.id).order("criado_em"));
+    const oc = await q(sb.from("sis_ocorrencias").select("*").eq("operacao_id", o.id).is("contrato_id", null).order("criado_em"));
+    const docs = await q(sb.from("sis_documentos").select("*").or(`operacao_id.eq.${o.id},contrato_id.in.(${cts.map((c) => c.id).join(",") || 0})`).order("criado_em", { ascending: false }));
+    const itensDoc = await q(sb.from("sis_checklist_itens").select("nome").eq("ativo", true).order("ordem"));
     const v = o.sis_vinculos;
     el.innerHTML = `
       <div class="painel"><table class="form">
@@ -280,14 +282,35 @@ Rotas.operacao = {
       <h2 style="color:var(--marinho);font-size:28px">Operação ${o.id} · <span style="color:var(--cobalto)">${esc(o.situacao.replace("_", " ").toUpperCase())}</span></h2>
       <div class="painel"><table class="form">
         <tr><th>Situação</th><td><select class="campo" id="oSit" ${pode("contrato_editar") ? "" : "disabled"}>${opcoesObj({ em_andamento: "Em andamento", concluida: "Concluída", recusada: "Recusada pela I.F.", cancelada: "Cancelada", teste: "Operação de teste" }, o.situacao, null)}</select></td><th>Início</th><td>${dtt(o.criado_em)}</td></tr>
-        <tr><th>Objetivo</th><td>${o.objetivo === "reducao_desconto" ? "Redução máxima do desconto" : "Liberação máxima"}</td><th>Registrada por</th><td>${esc(nomeDe("usuarios", o.operador_id))}</td></tr>
+        <tr><th>Objetivo</th><td>${o.objetivo === "reducao_desconto" ? "Redução máxima do desconto" : "Liberação máxima"}</td><th>Registrada por</th><td>${esc(nomeDe("usuarios", o.operador_id))}${o.vendedor_id && o.vendedor_id !== o.operador_id ? " · vendedor " + esc(nomeDe("usuarios", o.vendedor_id)) : ""}${o.auditor_id ? " · auditor " + esc(nomeDe("usuarios", o.auditor_id)) : ""}</td></tr>
         <tr><th>Mídia</th><td>${esc(o.midia || "-")}</td><th>Margens (CC / CB)</th><td>${brl(v?.margem_cartao_credito)} / ${brl(v?.margem_cartao_beneficio)}</td></tr></table></div>
       <div class="grid2">
         <div class="painel"><div class="cab">Ocorrências</div><div class="corpo">${oc.map((x) => `<div class="ocorrencia">${esc(x.texto)}<small>${dtt(x.criado_em)} · ${esc(nomeDe("usuarios", x.usuario_id))}</small></div>`).join("") || '<div class="muted">-</div>'}</div></div>
         <div class="painel"><div class="cab">Desembolso</div><table class="form"><tr><th>Quitação</th><td class="num">${brl(o.quitacao_total)}</td></tr><tr><th>Liberação</th><td class="num">${brl(o.liberacao_total)}</td></tr><tr><th>Total</th><td class="num"><b>${brl(o.valor_total)}</b></td></tr><tr><th>Soma das parcelas</th><td class="num">${brl(o.soma_pmt)}</td></tr></table></div>
       </div>
       <div class="painel"><div class="cab cobalto">Contratos</div><div class="rolagem"><table class="grade"><thead><tr>${CAB_CONTRATO}</tr></thead><tbody>
-        ${cts.map((c) => `<tr class="clicavel ${(c.pendencias || []).length ? "pend" : ""}" onclick="ir('contrato?id=${c.id}')">${colunasContrato(c, false)}</tr>`).join("")}</tbody></table></div></div>`;
+        ${cts.map((c) => `<tr class="clicavel ${(c.pendencias || []).length ? "pend" : ""}" onclick="ir('contrato?id=${c.id}')">${colunasContrato(c, false)}</tr>`).join("")}</tbody></table></div></div>
+      <div class="painel"><div class="cab">Documentos digitalizados</div>
+        <table class="grade"><thead><tr><th>Documento</th><th>Arquivo</th><th>Data</th><th>Usuário</th><th class="num">Tamanho</th><th></th></tr></thead><tbody>
+        ${docs.map((d) => `<tr><td><b>${esc(d.tipo)}</b></td><td>${esc(d.nome_arquivo)}</td><td>${dtt(d.criado_em)}</td><td>${esc(nomeDe("usuarios", d.usuario_id))}</td><td class="num">${d.tamanho ? Math.ceil(d.tamanho / 1024) + " KB" : "-"}</td><td><button class="btn peq" onclick="abrirDoc('${esc(d.caminho)}')">🔍 Ver / baixar</button></td></tr>`).join("") || '<tr><td colspan="6" class="vazio">Nenhum documento anexado.</td></tr>'}
+        </tbody></table>
+        <div class="corpo linha-filtros" style="justify-content:center;border-top:1px solid var(--linha)">
+          <label>Tipo de documento<select class="campo" id="opDocTipo">${itensDoc.map((i) => `<option>${esc(i.nome)}</option>`).join("")}<option>Outro</option></select></label>
+          <label>Arquivo(s)<input type="file" id="opDocArq" multiple accept="image/*,application/pdf"></label>
+          <button class="btn mostarda" id="opDocUp">➕ Adicionar arquivo</button></div></div>`;
+    $("#opDocUp").onclick = async () => {
+      const fs = [...$("#opDocArq").files];
+      if (!fs.length) return toast("Escolha o arquivo.", "erro");
+      try {
+        for (const f of fs) {
+          const caminho = `${o.cliente_id}/op${o.id}/${Date.now()}_${f.name.replace(/[^\w.\-]+/g, "_")}`;
+          const { error } = await sb.storage.from("sis-documentos").upload(caminho, f);
+          if (error) throw error;
+          await q(sb.from("sis_documentos").insert({ operacao_id: o.id, cliente_id: o.cliente_id, tipo: $("#opDocTipo").value, caminho, nome_arquivo: f.name, tamanho: f.size, mime: f.type, usuario_id: S.eu.id }));
+        }
+        toast("Documento(s) anexados.", "ok"); renderRota();
+      } catch (e) { erro(e); }
+    };
     const s = $("#oSit");
     s.onchange = async () => { try { await q(sb.from("sis_operacoes").update({ situacao: s.value }).eq("id", o.id)); await q(sb.from("sis_ocorrencias").insert({ operacao_id: o.id, usuario_id: S.eu.id, texto: "Situação da operação alterada para " + s.selectedOptions[0].text + "." })); toast("Operação atualizada.", "ok"); renderRota(); } catch (e) { erro(e); } };
   },

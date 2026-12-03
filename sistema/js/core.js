@@ -246,6 +246,7 @@ Rotas.inicio = {
     const averb = contratos.filter((c) => c.situacao === "averbado");
     const devolvidos = await q(sb.from("sis_contratos").select("id", { count: "exact", head: true }).eq("devolvido", true));
     const agenda = await q(sb.from("sis_campanha_clientes").select("id", { count: "exact", head: true }).eq("operador_id", S.eu.id).eq("encerrado", false).not("proxima_tentativa", "is", null).lte("proxima_tentativa", new Date().toISOString()));
+    const minhasOps = await q(sb.from("sis_operacoes").select("*, sis_clientes(nome, cpf)").or(`operador_id.eq.${S.eu.id},vendedor_id.eq.${S.eu.id}`).order("id", { ascending: false }).limit(8));
     const porEsteira = {};
     ativos.forEach((c) => { porEsteira[c.esteira_id] = (porEsteira[c.esteira_id] || 0) + 1; });
     el.innerHTML = `
@@ -266,6 +267,7 @@ Rotas.inicio = {
           <button class="btn" onclick="ir('atendimento')">📞 Iniciar atendimento</button>
           <button class="btn marinho" onclick="ir('agenda')">⏰ Retornos agendados para agora: ${agenda}</button>
         </div></div>
-      </div>`;
+      </div>
+      <div class="painel"><div class="cab cobalto">Minhas últimas operações</div>${tabelaOperacoes(minhasOps)}<p style="text-align:center"><a href="#/operacoes?minhas=1">Ver todas →</a></p></div>`;
   },
 };

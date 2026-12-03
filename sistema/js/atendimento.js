@@ -48,13 +48,28 @@ Rotas.cliente = {
     } else if (p.cpf) {
       [cli] = await q(sb.from("sis_clientes").select("*").eq("cpf", soDig(p.cpf).padStart(11, "0")));
       if (!cli) {
-        el.innerHTML = `<div class="painel centro" style="max-width:560px"><div class="cab">Cliente não cadastrado</div><div class="corpo">
-          <p>O CPF <b>${cpfFmt(p.cpf)}</b> ainda não está no sistema.</p>
-          <table class="form"><tr><th>Nome</th><td><input class="campo" id="nNome" style="width:100%"></td></tr><tr><th>Telefone</th><td><input class="campo" id="nTel"></td></tr></table>
-          <p style="text-align:center"><button class="btn mostarda" id="bNovo">Cadastrar e iniciar atendimento</button></p></div></div>`;
+        el.innerHTML = `<div class="painel centro" style="max-width:680px"><div class="cab">Cadastro essencial · cliente novo</div><div class="corpo">
+          <table class="form">
+            <tr><th>CPF</th><td><b>${cpfFmt(p.cpf)}</b></td></tr>
+            <tr><th>Nome completo (*)</th><td><input class="campo" id="nNome" style="width:100%"></td></tr>
+            <tr><th>Nome social</th><td><input class="campo" id="nSocial" style="width:100%"></td></tr>
+            <tr><th>Data de nascimento (*)</th><td><input type="date" class="campo" id="nNasc"></td></tr>
+            <tr><th>Sexo</th><td><select class="campo" id="nSexo"><option></option><option>Masculino</option><option>Feminino</option></select></td></tr>
+            <tr><th>Banco</th><td><input class="campo" id="nBanco" list="lBancosBR" style="width:100%"><datalist id="lBancosBR">${["BANCO DO BRASIL", "CAIXA ECONÔMICA FEDERAL", "BRADESCO", "ITAÚ UNIBANCO", "SANTANDER", "NUBANK", "INTER", "C6 BANK", "BANCO PAN", "MERCADO PAGO", "PICPAY", "SICOOB", "SICREDI"].map((b) => `<option value="${b}">`).join("")}</datalist></td></tr>
+            <tr><th>Agência</th><td><input class="campo" id="nAg"></td></tr>
+            <tr><th>Tipo de conta</th><td><select class="campo" id="nTConta"><option></option><option>Corrente</option><option>Poupança</option></select></td></tr>
+            <tr><th>Conta nº</th><td><input class="campo" id="nConta"></td></tr>
+            <tr><th>E-mail</th><td><input class="campo" id="nEmail" style="width:100%"></td></tr>
+            <tr><th>Telefones</th><td>Celular (*) <input class="campo peq" id="nCel"> Residencial <input class="campo peq" id="nRes"> Comercial <input class="campo peq" id="nCom"></td></tr>
+          </table>
+          <p style="text-align:center"><button class="btn mostarda" id="bNovo">✔ Confirmar</button></p></div></div>`;
         $("#bNovo").onclick = async () => {
+          const nome = $("#nNome").value.trim().toUpperCase(), cel = soDig($("#nCel").value);
+          if (!nome || !$("#nNasc").value || !cel) return toast("Preencha nome, nascimento e celular.", "erro");
           try {
-            const [n] = await q(sb.from("sis_clientes").insert({ cpf: soDig(p.cpf).padStart(11, "0"), nome: $("#nNome").value.trim().toUpperCase() || null, telefones: soDig($("#nTel").value) ? [soDig($("#nTel").value)] : [] }).select());
+            const cad = { nome_social: $("#nSocial").value.trim(), sexo: $("#nSexo").value, banco: $("#nBanco").value.trim().toUpperCase(), agencia: $("#nAg").value.trim(), tipo_conta: $("#nTConta").value, conta: $("#nConta").value.trim(), tel_residencial: soDig($("#nRes").value), tel_comercial: soDig($("#nCom").value) };
+            const [n] = await q(sb.from("sis_clientes").insert({ cpf: soDig(p.cpf).padStart(11, "0"), nome, nascimento: $("#nNasc").value, email: $("#nEmail").value.trim() || null, telefones: [cel, soDig($("#nRes").value), soDig($("#nCom").value)].filter(Boolean), cadastro: cad }).select());
+            toast("Cliente cadastrado. Agora vincule a matrícula.", "ok");
             ir(`cliente?id=${n.id}&tipo=${p.tipo || ""}&midia=${encodeURIComponent(p.midia || "")}`);
           } catch (e) { erro(e); }
         };
@@ -149,6 +164,7 @@ const ClienteAbas = {
     const produtos = ["cartao_credito", "cartao_beneficio", "emprestimo"];
     const margem = { cartao_credito: v.margem_cartao_credito, cartao_beneficio: v.margem_cartao_beneficio, emprestimo: v.margem_emprestimo };
     el.innerHTML = `
+      <div id="passo1">
       ${vinculos.length > 1 ? `<div class="linha-filtros" style="margin-bottom:10px"><label>Convênio / matrícula<select class="campo" onchange="ir('cliente?${cc ? "cc=" + cc.id : "id=" + cli.id}&aba=simulacao&vinc='+this.value)">${vinculos.map((x) => `<option value="${x.id}" ${x.id === v.id ? "selected" : ""}>${esc(nomeDe("convenios", x.convenio_id))} · ${esc(x.matricula || "s/ matrícula")}</option>`).join("")}</select></label></div>` : ""}
       <div class="painel centro" style="max-width:560px"><div class="cab">Detalhamento de crédito · ${esc(nomeDe("convenios", v.convenio_id))} · Matrícula ${esc(v.matricula || "-")}</div><div class="corpo">
         <table class="form">
@@ -173,8 +189,10 @@ const ClienteAbas = {
         <div class="painel"><div class="cab mostarda">Gravar operação</div><div class="corpo">
           <table class="form"><tr><th>Objetivo</th><td><select class="campo" id="sObj"><option value="liberacao_maxima">Liberação máxima</option><option value="reducao_desconto">Redução máxima do desconto</option></select></td></tr>
           <tr><th>Mídia</th><td><select class="campo" id="sMid"><option value="">-</option>${MIDIAS.map((m) => `<option ${m === (p.midia || (cc ? "Sorteio" : "")) ? "selected" : ""}>${m}</option>`).join("")}</select></td></tr></table>
-          <p style="text-align:center"><button class="btn mostarda btn-sorteio" id="bGravar" ${pode("venda_cadastrar") ? "" : "disabled title='Sem permissão'"}>💾 Gravar operação</button></p>
-          <p class="muted" style="text-align:center">Cada produto marcado vira um contrato e entra na esteira 01.SUPERVISÃO.</p></div></div></div>`;
+          <p style="text-align:center"><button class="btn mostarda btn-sorteio" id="bAvancar1" ${pode("venda_cadastrar") ? "" : "disabled title='Sem permissão'"}>💾 Gravar operação</button></p>
+          <p class="muted" style="text-align:center">Abre a conferência: detalhes da venda, cadastro operacional, documentos e senha. A venda só é gravada no final.</p></div></div></div>
+      </div>
+      <div id="passo2" style="display:none"></div>`;
 
     $("#bMarg").onclick = async () => {
       try { await q(sb.from("sis_vinculos").update({ margem_cartao_credito: num($("#mCC").value), margem_cartao_beneficio: num($("#mCB").value), margem_emprestimo: num($("#mEP").value), atualizado_por: S.eu.id, atualizado_em: new Date().toISOString() }).eq("id", v.id)); toast("Margens salvas.", "ok"); renderRota(); } catch (e) { erro(e); }
@@ -255,29 +273,139 @@ const ClienteAbas = {
     }
     calc();
 
-    $("#bGravar").onclick = async () => {
+    let payload = null;
+    const arquivos = []; // { tipo, file }
+    $("#bAvancar1").onclick = async () => {
       const prods = Object.keys(resultado);
       if (!prods.length) return toast("Marque pelo menos um credor ou margem.", "erro");
       for (const pr of prods) {
         if (!resultado[pr].f) return toast(`Escolha banco, tabela e prazo de ${PRODUTO[pr]}.`, "erro");
         if (resultado[pr].L < 0) return toast(`A liberação de ${PRODUTO[pr]} ficou negativa. Ajuste a parcela ou os credores.`, "erro");
       }
-      const payload = {
+      payload = {
         cliente_id: cli.id, vinculo_id: v.id, convenio_id: v.convenio_id, campanha_id: cc?.campanha_id || null,
         midia: $("#sMid").value || null, objetivo: $("#sObj").value,
         contratos: prods.map((pr) => ({
           banco_id: cfg[pr].banco, tabela_id: cfg[pr].tabela, prazo: cfg[pr].prazo, fator: cfg[pr].fator, produto: pr,
           tipo_contrato: resultado[pr].Q > 0 ? "Compra" : (pr === "cartao_beneficio" ? "Cartão benefício" : pr === "cartao_credito" ? "Cartão de crédito" : "Margem livre"),
           liberacao: resultado[pr].L, dividas: resultado[pr].dividas,
+          _r: { banco: nomeDe("bancos", cfg[pr].banco), tabela: nomeDe("tabelas", cfg[pr].tabela), prazo: cfg[pr].prazo, T: resultado[pr].T, L: resultado[pr].L, Q: resultado[pr].Q, P: Math.round(resultado[pr].T * cfg[pr].fator * 100) / 100, credores: resultado[pr].dividas.map((d) => d.banco_credor).join(", ") },
         })),
       };
-      if (!(await confirmar(`Gravar a operação com ${prods.length} contrato(s), total ${rs(prods.reduce((s, pr) => s + resultado[pr].T, 0))}?`))) return;
-      try {
-        const opId = await q(sb.rpc("sis_gravar_operacao", { p: payload }));
-        toast(`Operação ${opId} gravada. Contratos na esteira de Supervisão.`, "ok");
-        ir("operacao?id=" + opId);
-      } catch (e) { erro(e); }
+      await montarConferencia();
+      $("#passo1").style.display = "none"; $("#passo2").style.display = ""; window.scrollTo(0, 0);
     };
+
+    async function montarConferencia() {
+      const itens = (await q(sb.from("sis_checklist_itens").select("*").eq("ativo", true).order("ordem")))
+        .filter((i) => payload.contratos.some((c) => (!i.banco_id || String(i.banco_id) === String(c.banco_id)) && (!i.convenio_id || i.convenio_id === v.convenio_id)));
+      const ja = await q(sb.from("sis_documentos").select("tipo").eq("cliente_id", cli.id));
+      const usuarios = S.cache.usuarios.filter((u) => u.ativo);
+      const tot = (k) => payload.contratos.reduce((s, c) => s + c._r[k], 0);
+      $("#passo2").innerHTML = `
+        <div class="painel"><div class="cab">Gravar operação</div><table class="form">
+          <tr><th>Operador</th><td>${esc(S.eu.nome)}</td><th>Cliente</th><td><b>${esc(cli.nome || "")}</b> · ${cpfFmt(cli.cpf)}</td></tr>
+          <tr><th>Equipe</th><td>${esc(S.eu.equipe || "-")}</td><th>Convênio · matrícula</th><td>${esc(nomeDe("convenios", v.convenio_id))} · ${esc(v.matricula || "-")}</td></tr></table></div>
+        <div class="painel"><div class="cab">Detalhes da venda</div><table class="form">
+          <tr><th>Objetivo do cliente</th><td>${$("#sObj").selectedOptions[0].text}</td></tr>
+          <tr><th>Vendedor</th><td><select class="campo" id="gVend">${opcoes(usuarios, S.eu.id, null)}</select></td></tr>
+          <tr><th>Auditor</th><td><select class="campo" id="gAud">${opcoes(usuarios, "", "Sem auditor")}</select></td></tr>
+          <tr><th>Tipo de recebimento</th><td><select class="campo" id="gTRec">${opcoesObj({ conta_corrente: "Conta corrente", conta_poupanca: "Conta poupança", ordem_pagamento: "Ordem de pagamento", pix: "PIX" }, "conta_corrente", null)}</select></td></tr>
+          <tr><th>Senha de averbação</th><td><input class="campo" id="gSenhaAv" autocomplete="off"></td></tr></table></div>
+        <div class="painel"><div class="cab cobalto">Contratos desta operação</div>
+          <table class="grade"><thead><tr><th>Banco</th><th>Tabela</th><th>Prazo</th><th>Produto</th><th>Credores</th><th class="num">Parcela</th><th class="num">Dívida</th><th class="num">Liberação</th><th class="num">Total</th></tr></thead><tbody>
+          ${payload.contratos.map((c) => `<tr><td>${esc(c._r.banco)}</td><td>${esc(c._r.tabela)}</td><td>${c._r.prazo}</td><td>${PRODUTO[c.produto]}</td><td>${esc(c._r.credores || "margem livre")}</td><td class="num">${brl(c._r.P)}</td><td class="num">${brl(c._r.Q)}</td><td class="num">${brl(c._r.L)}</td><td class="num"><b>${brl(c._r.T)}</b></td></tr>`).join("")}
+          </tbody><tfoot><tr><td colspan="5">Total</td><td class="num">${brl(tot("P"))}</td><td class="num">${brl(tot("Q"))}</td><td class="num">${brl(tot("L"))}</td><td class="num">${brl(tot("T"))}</td></tr></tfoot></table></div>
+        <details class="painel"><summary class="cab" style="cursor:pointer;list-style:none">Formalização dos contratos</summary><table class="form">
+          <tr><th>Tipo</th><td><select class="campo" id="gFT">${opcoesObj({ nao_definido: "Não definido", digital: "Digital (link)", loja: "Loja", portador: "Portador", correio: "Correio" }, "digital", null)}</select></td></tr>
+          <tr><th>Data / hora</th><td><input type="datetime-local" class="campo" id="gFD"></td></tr>
+          <tr><th>Instruções</th><td><textarea class="campo" id="gFI"></textarea></td></tr></table></details>
+        <details class="painel"><summary class="cab" style="cursor:pointer;list-style:none">Marcações e pendências</summary><div class="corpo">
+          ${Object.entries(PENDENCIAS).map(([k, x]) => `<label style="margin-right:16px"><input type="checkbox" class="gPend" value="${k}"> ${x[0]}</label>`).join("")}
+          <p><textarea class="campo" id="gObs" placeholder="Observação para o backoffice (vai para as ocorrências)"></textarea></p></div></details>
+        <details class="painel"><summary class="cab" style="cursor:pointer;list-style:none">Liberação para o cliente</summary><table class="form">
+          <tr><th>Tipo</th><td><select class="campo" id="gLT">${opcoesObj({ indefinido: "Indefinido", ted: "TED conta cliente", pix: "PIX", ordem_pagamento: "Ordem de pagamento" }, "ted", null)}</select></td></tr>
+          <tr><th>Detalhes</th><td><textarea class="campo" id="gLD"></textarea></td></tr></table></details>
+        <div class="painel"><div class="cab">Cadastro operacional</div><div class="corpo" style="display:flex;align-items:center;gap:14px;justify-content:space-between">
+          <span id="statusCad"></span><button class="btn" id="bAbrirCad">📝 Preencher cadastro operacional</button></div></div>
+        <div class="painel"><div class="cab">Documentos digitalizados</div><div class="corpo">
+          <table class="grade"><thead><tr><th>Documento</th><th>Arquivo</th><th></th></tr></thead><tbody id="listaArq"></tbody></table>
+          <p id="statusDocs" style="margin:8px 0"></p>
+          <p style="text-align:center"><button class="btn" id="bAbrirDocs">📎 Anexar documentos</button></p></div></div>
+        <div class="painel centro" style="max-width:620px"><div class="cab mostarda">Confirmação de registro</div><div class="corpo">
+          <table class="form"><tr><th>Sua senha do sistema</th><td><input type="password" class="campo" id="gSenha" autocomplete="current-password"></td></tr></table>
+          <p id="gAvisoDoc" style="display:none"><label><input type="checkbox" id="gComPend"> Gravar mesmo assim, com a pendência <b>Documento pendente</b></label></p>
+          <p style="text-align:center"><button class="btn claro" id="bVoltarSim">← Voltar para a simulação</button> <button class="btn mostarda btn-sorteio" id="bGravar">💾 Gravar</button></p></div></div>`;
+
+      const atualizarCad = () => {
+        const f = camposObrigatoriosFaltando({ nome: cli.nome, nascimento: cli.nascimento, telefones: cli.telefones || [], cadastro: cli.cadastro || {} });
+        $("#statusCad").innerHTML = f.length ? `<span class="tag vermelha">Incompleto</span> faltam: ${esc(f.join(", "))}` : '<span class="tag verde">Completo</span>';
+        return f;
+      };
+      const faltaDocs = () => itens.filter((i) => i.obrigatorio && !ja.some((d) => d.tipo === i.nome) && !arquivos.some((a) => a.tipo === i.nome)).map((i) => i.nome);
+      const atualizarDocs = () => {
+        $("#listaArq").innerHTML = arquivos.map((a, k) => `<tr><td><b>${esc(a.tipo)}</b></td><td>${esc(a.file.name)} <span class="muted">(${Math.ceil(a.file.size / 1024)} KB)</span></td><td><button class="btn perigo peq" data-rm="${k}">✕</button></td></tr>`).join("") || '<tr><td colspan="3" class="muted" style="text-align:center">Nenhum arquivo anexado nesta venda.</td></tr>';
+        $$("[data-rm]", $("#listaArq")).forEach((b) => (b.onclick = () => { arquivos.splice(Number(b.dataset.rm), 1); atualizarDocs(); }));
+        const f = faltaDocs();
+        $("#statusDocs").innerHTML = f.length ? `<span class="tag vermelha">Faltam obrigatórios</span> ${esc(f.join(", "))}` : '<span class="tag verde">Documentos obrigatórios OK</span>';
+        $("#gAvisoDoc").style.display = f.length ? "" : "none";
+        return f;
+      };
+      atualizarCad(); atualizarDocs();
+
+      $("#bAbrirCad").onclick = () => {
+        const m = modal("Cadastro operacional", `<p class="tag amarela" style="padding:6px 10px">Obrigatórios: ${esc(OBRIGATORIOS.map((o) => o[1]).join(", "))}</p>${formCadastroOperacional(cli)}`, [
+          { texto: "Cancelar", classe: "claro", acao: () => {} },
+          { texto: "Salvar cadastro", classe: "mostarda", acao: async () => { await salvarCadastroCliente(cli, lerCadastroDaTela(cli)); toast("Cadastro salvo.", "ok"); atualizarCad(); } },
+        ], true);
+        $("#bCad", m.el)?.remove();
+      };
+      $("#bAbrirDocs").onclick = () => {
+        const linha = () => `<tr><td><select class="campo dTipo">${itens.map((i) => `<option>${esc(i.nome)}</option>`).join("")}<option>Outro</option></select></td><td><input type="file" class="dArq" multiple accept="image/*,application/pdf"></td></tr>`;
+        const m = modal("Documentos digitalizados", `<table class="grade"><thead><tr><th>Documento</th><th>Arquivo digitalizado</th></tr></thead><tbody id="linhasDoc">${linha()}${linha()}${linha()}${linha()}${linha()}</tbody></table>
+          <p><a style="cursor:pointer" id="maisLinha">➕ Incluir novo arquivo</a></p>`, [
+          { texto: "Cancelar", classe: "claro", acao: () => {} },
+          { texto: "Salvar", classe: "mostarda", acao: () => { $$("#linhasDoc tr").forEach((tr) => [...$(".dArq", tr).files].forEach((f) => arquivos.push({ tipo: $(".dTipo", tr).value, file: f }))); atualizarDocs(); } },
+        ], true);
+        $("#maisLinha", m.el).onclick = () => $("#linhasDoc").insertAdjacentHTML("beforeend", linha());
+      };
+      $("#bVoltarSim").onclick = () => { $("#passo2").style.display = "none"; $("#passo1").style.display = ""; };
+
+      $("#bGravar").onclick = async () => {
+        const fc = atualizarCad();
+        if (fc.length) return toast("Preencha o cadastro operacional: " + fc.join(", "), "erro");
+        const fd = atualizarDocs();
+        if (fd.length && !$("#gComPend").checked) return toast("Anexe os documentos obrigatórios ou marque para gravar com pendência.", "erro");
+        const senha = $("#gSenha").value;
+        if (!senha) return toast("Digite sua senha para confirmar o registro.", "erro");
+        const b = $("#bGravar"); b.disabled = true; b.textContent = "Conferindo senha…";
+        try {
+          const aux = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: "sis-confirma" } });
+          const { data: { session } } = await sb.auth.getSession();
+          const { error: eSenha } = await aux.auth.signInWithPassword({ email: session.user.email, password: senha });
+          $("#gSenha").value = "";
+          if (eSenha) throw new Error("Senha incorreta.");
+          b.textContent = "Gravando…";
+          const pend = [...new Set([...$$(".gPend:checked").map((x) => x.value), ...(fd.length ? ["documento_pendente"] : [])])];
+          const enviar = {
+            ...payload, contratos: payload.contratos.map(({ _r, ...c }) => c), pendencias: pend,
+            vendedor_id: $("#gVend").value, auditor_id: $("#gAud").value || null, tipo_recebimento: $("#gTRec").value,
+            senha_averbacao: $("#gSenhaAv").value.trim() || null, formalizacao_tipo: $("#gFT").value,
+            formalizacao_data: $("#gFD").value ? new Date($("#gFD").value).toISOString() : null, formalizacao_instr: $("#gFI").value.trim() || null,
+            liberacao_tipo: $("#gLT").value, liberacao_detalhes: $("#gLD").value.trim() || null, obs: $("#gObs").value.trim() || null,
+          };
+          const opId = await q(sb.rpc("sis_gravar_operacao", { p: enviar }));
+          for (const a of arquivos) {
+            const caminho = `${cli.id}/op${opId}/${Date.now()}_${a.file.name.replace(/[^\w.\-]+/g, "_")}`;
+            const { error } = await sb.storage.from("sis-documentos").upload(caminho, a.file);
+            if (error) throw error;
+            await q(sb.from("sis_documentos").insert({ operacao_id: opId, cliente_id: cli.id, tipo: a.tipo, caminho, nome_arquivo: a.file.name, tamanho: a.file.size, mime: a.file.type, usuario_id: S.eu.id }));
+          }
+          toast(`Operação ${opId} gravada${arquivos.length ? ` com ${arquivos.length} documento(s)` : ""}. Contratos na esteira de Supervisão.`, "ok");
+          ir("operacao?id=" + opId);
+        } catch (e) { erro(e); b.disabled = false; b.textContent = "💾 Gravar"; }
+      };
+    }
   },
 
   async operacoes(el, { cli }) {
@@ -317,13 +445,21 @@ function formCadastroOperacional(cli) {
     ${CAMPOS_CADASTRO.map(([sec, campos]) => `<h3 style="color:var(--cobalto);margin:14px 0 6px">${esc(sec)}</h3><table class="form">${campos.map((cp, i) => i % 2 ? "" : `<tr><th>${esc(cp[1])}</th><td>${campo(cp)}</td>${campos[i + 1] ? `<th>${esc(campos[i + 1][1])}</th><td>${campo(campos[i + 1])}</td>` : "<th></th><td></td>"}</tr>`).join("")}</table>`).join("")}
     <p style="text-align:center"><button class="btn mostarda" id="bCad">Salvar cadastro</button></p></div></div>`;
 }
+function lerCadastroDaTela(cli) {
+  const cad = { ...(cli.cadastro || {}) };
+  $$("[data-cad]").forEach((i) => (cad[i.dataset.cad] = i.value.trim()));
+  return { nome: $("#cadNome").value.trim().toUpperCase(), nascimento: $("#cadNasc").value || null, email: $("#cadEmail").value.trim() || null, telefones: $("#cadTel").value.split("/").map(soDig).filter(Boolean), cadastro: cad };
+}
+const OBRIGATORIOS = [["nome", "Nome"], ["nascimento", "Nascimento"], ["telefones", "Celular"], ["rg", "RG"], ["mae", "Nome da mãe"], ["cep", "CEP"], ["logradouro", "Endereço"], ["numero", "Número"], ["cidade", "Cidade"], ["uf", "UF"], ["banco", "Banco"], ["agencia", "Agência"], ["conta", "Conta"]];
+function camposObrigatoriosFaltando(d) {
+  return OBRIGATORIOS.filter(([k]) => { const v = ["nome", "nascimento", "telefones"].includes(k) ? d[k] : d.cadastro[k]; return Array.isArray(v) ? !v.length : !v; }).map(([, n]) => n);
+}
+async function salvarCadastroCliente(cli, d) {
+  await q(sb.from("sis_clientes").update({ ...d, nome: d.nome || null, atualizado_em: new Date().toISOString() }).eq("id", cli.id));
+  Object.assign(cli, d);
+}
 function ligarCadastroOperacional(cli) {
   $("#bCad").onclick = async () => {
-    const cad = { ...(cli.cadastro || {}) };
-    $$("[data-cad]").forEach((i) => (cad[i.dataset.cad] = i.value.trim()));
-    try {
-      await q(sb.from("sis_clientes").update({ nome: $("#cadNome").value.trim().toUpperCase() || null, nascimento: $("#cadNasc").value || null, email: $("#cadEmail").value.trim() || null, telefones: $("#cadTel").value.split("/").map(soDig).filter(Boolean), cadastro: cad, atualizado_em: new Date().toISOString() }).eq("id", cli.id));
-      toast("Cadastro salvo.", "ok");
-    } catch (e) { erro(e); }
+    try { await salvarCadastroCliente(cli, lerCadastroDaTela(cli)); toast("Cadastro salvo.", "ok"); } catch (e) { erro(e); }
   };
 }
