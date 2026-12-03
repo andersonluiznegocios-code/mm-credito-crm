@@ -3,12 +3,24 @@
 // =====================================================================
 Rotas.contrato = {
   modulo: "consig", titulo: "Consignado - Ficha do Contrato", trilha: "Crédito Consignado >> BackOffice >> Contrato",
-  async render(el, p) {
-    const [c] = await q(sb.from("sis_contratos").select("*, sis_clientes(*), sis_vinculos(*)").eq("id", p.id));
+  async render(el, p) { await renderFicha(el, p.id, p.aba, p.sub); },
+};
+
+// ficha aberta (na página própria ou dentro da linha da esteira)
+let FICHA = null;
+const fichaRefresh = () => FICHA && renderFicha(FICHA.el, FICHA.id, FICHA.aba, FICHA.sub);
+const fichaAba = (aba) => renderFicha(FICHA.el, FICHA.id, aba);
+const fichaSub = (sub) => renderFicha(FICHA.el, FICHA.id, "edicao", sub);
+
+async function renderFicha(el, id, aba, sub) {
+  aba = aba || "resumo";
+  FICHA = { el, id, aba, sub, inline: el.classList.contains("ficha-inline") };
+  const p = { id, aba, sub };
+  {
+    const [c] = await q(sb.from("sis_contratos").select("*, sis_clientes(*), sis_vinculos(*)").eq("id", id));
     if (!c) { el.innerHTML = '<div class="vazio">Contrato não encontrado (ou você não tem acesso a ele).</div>'; return; }
     const dividas = await q(sb.from("sis_contrato_dividas").select("*").eq("contrato_id", c.id).order("id"));
     const est = achar("esteiras", c.esteira_id);
-    const aba = p.aba || "resumo";
     const abas = [["resumo", "Resumo"], ["edicao", "Edição Completa"], ["cadastro", "Cadastro Operacional"], ["ocorrencias", "Ocorrências"], ["documentos", "Documentos"], ["esteiras", "Esteiras"], ["checklist", "Check List"]];
     el.innerHTML = `
       <div class="painel"><table class="form">
@@ -22,28 +34,52 @@ Rotas.contrato = {
         ${(pode("esteira_devolver") || pode("esteira_mover")) && !c.devolvido ? `<button class="btn mostarda" onclick="acaoContrato(${c.id},'devolver')">↩ Devolver para ajuste</button>` : ""}
         ${pode("esteira_mover") && c.devolvido ? `<button class="btn mostarda" onclick="acaoContrato(${c.id},'reenviar')">✔ Ajuste feito · reenviar para ${esc(nomeDe("esteiras", c.devolvido_de_esteira_id))}</button>` : ""}
       </div></div>
-      <div class="abas">${abas.map(([k, n]) => `<button class="${k === aba ? "ativa" : ""}" onclick="ir('contrato?id=${c.id}&aba=${k}')">${n}</button>`).join("")}</div>
+      <div class="abas">${abas.map(([k, n]) => `<button class="${k === aba ? "ativa" : ""}" onclick="fichaAba('${k}')">${n}</button>`).join("")}</div>
       <div id="abaCt"></div>`;
-    await ContratoAbas[aba]($("#abaCt"), c, dividas, p);
-  },
-};
+    await ContratoAbas[aba]($("#abaCt", el), c, dividas, p);
+  }
+}
+
+// documentos obrigatórios que ainda faltam neste contrato
+async function docsPendentes(c) {
+  const itens = (await q(sb.from("sis_checklist_itens").select("*").eq("ativo", true).eq("obrigatorio", true).order("ordem")))
+    .filter((i) => (!i.banco_id || i.banco_id === c.banco_id) && (!i.convenio_id || i.convenio_id === c.convenio_id));
+  const docs = await q(sb.from("sis_documentos").select("tipo").or(`contrato_id.eq.${c.id},cliente_id.eq.${c.cliente_id}${c.operacao_id ? `,operacao_id.eq.${c.operacao_id}` : ""}`));
+  return itens.filter((i) => !docs.some((d) => d.tipo === i.nome)).map((i) => i.nome);
+}
+
+// abre a ficha dentro da própria lista (como no CredBase), logo abaixo da linha clicada
+async function abrirInline(id, tr) {
+  const aberta = document.querySelector("tr.linha-ficha");
+  const mesma = aberta && aberta.dataset.id === String(id);
+  if (aberta) aberta.remove();
+  $$("tr.aberta").forEach((x) => x.classList.remove("aberta"));
+  if (mesma) return;
+  const cols = tr.children.length;
+  tr.classList.add("aberta");
+  tr.insertAdjacentHTML("afterend", `<tr class="linha-ficha" data-id="${id}"><td colspan="${cols}"><div class="ficha-inline"><div class="carregando">Carregando…</div></div></td></tr>`);
+  try { await renderFicha(tr.nextElementSibling.querySelector(".ficha-inline"), id); } catch (e) { erro(e); }
+}
 
 async function acaoContrato(id, tipo) {
   const corpo = tipo === "esteira" ? LOTE_CAMPOS.esteira() : tipo === "devolver" ? LOTE_CAMPOS.devolver() : LOTE_CAMPOS.reenviar();
   modal(tipo === "esteira" ? "Mudar esteira" : tipo === "devolver" ? "Devolver para ajuste" : "Reenviar após ajuste", corpo, [
     { texto: "Cancelar", classe: "claro", acao: () => {} },
-    { texto: "Confirmar", classe: "mostarda", acao: async () => {
-      if (tipo === "esteira") { if (!$("#lEst").value) { toast("Escolha a esteira.", "erro"); return false; } await q(sb.rpc("sis_mover_esteira", { p_ids: [id], p_esteira: Number($("#lEst").value), p_motivo: $("#lMot").value.trim() || null })); }
-      if (tipo === "devolver") await q(sb.rpc("sis_devolver", { p_ids: [id], p_motivo: $("#lMot").value.trim() }));
-      if (tipo === "reenviar") await q(sb.rpc("sis_reenviar", { p_ids: [id], p_obs: $("#lMot").value.trim() || null }));
-      toast("Contrato atualizado.", "ok"); renderRota();
+    { texto: "Confirmar", classe: "mostarda", acao: async (f) => {
+      if (tipo === "esteira") { if (!$("#lEst", f).value) { toast("Escolha a esteira.", "erro"); return false; } await q(sb.rpc("sis_mover_esteira", { p_ids: [id], p_esteira: Number($("#lEst", f).value), p_motivo: $("#lMot", f).value.trim() || null })); }
+      if (tipo === "devolver") await q(sb.rpc("sis_devolver", { p_ids: [id], p_motivo: $("#lMot", f).value.trim() }));
+      if (tipo === "reenviar") await q(sb.rpc("sis_reenviar", { p_ids: [id], p_obs: $("#lMot", f).value.trim() || null }));
+      toast("Contrato atualizado.", "ok");
+      if (FICHA?.inline) renderRota(); else fichaRefresh();
     } },
   ]);
 }
 
 const ContratoAbas = {
   async resumo(el, c, dividas) {
+    const falta = (c.pendencias || []).includes("documento_pendente") ? await docsPendentes(c) : [];
     el.innerHTML = `
+      ${falta.length ? `<div class="aviso-pend">📎 <b>Documentos pendentes:</b> ${esc(falta.join(", "))} <a style="cursor:pointer" onclick="fichaAba('documentos')">anexar →</a></div>` : ""}
       <div class="calculo">
         <div class="bloco"><div class="r">Quitações</div><div class="v">${brl(c.quitacoes)}</div></div><div class="op">+</div>
         <div class="bloco"><div class="r">Liberação</div><div class="v">${brl(c.liberacao)}</div></div><div class="op">=</div>
@@ -68,11 +104,11 @@ const ContratoAbas = {
     const sub = p.sub || "detalhes";
     const subs = [["detalhes", "Detalhes do Contrato"], ["valores", "Valores do Contrato"], ["formalizacao", "Formalização"], ["liberacao", "Liberação para o Cliente"]];
     const ro = !pode("contrato_editar");
-    el.innerHTML = `<div class="abas sub">${subs.map(([k, n]) => `<button class="${k === sub ? "ativa" : ""}" onclick="ir('contrato?id=${c.id}&aba=edicao&sub=${k}')">${n}</button>`).join("")}</div>
+    el.innerHTML = `<div class="abas sub">${subs.map(([k, n]) => `<button class="${k === sub ? "ativa" : ""}" onclick="fichaSub('${k}')">${n}</button>`).join("")}</div>
       ${ro ? '<p class="tag vermelha" style="padding:6px 10px">Seu perfil pode ver, mas não alterar contratos.</p>' : ""}
       <div class="painel centro" style="max-width:980px"><div class="cab">${esc(subs.find((s) => s[0] === sub)[1])}</div><div class="corpo" id="edCorpo"></div></div>`;
     const corpo = $("#edCorpo");
-    const salvar = async (upd) => { try { await q(sb.from("sis_contratos").update(upd).eq("id", c.id)); toast("Contrato salvo.", "ok"); renderRota(); } catch (e) { erro(e); } };
+    const salvar = async (upd) => { try { await q(sb.from("sis_contratos").update(upd).eq("id", c.id)); toast("Contrato salvo.", "ok"); fichaRefresh(); } catch (e) { erro(e); } };
     const bt = ro ? "" : '<p style="text-align:center"><button class="btn mostarda" id="bSalvarCt">Salvar</button></p>';
 
     if (sub === "detalhes") {
@@ -188,14 +224,16 @@ const ContratoAbas = {
       <div style="margin-top:12px"><textarea class="campo" id="oTxt" placeholder="Escreva uma ocorrência…"></textarea><p style="text-align:center"><button class="btn" id="bOc">Adicionar ocorrência</button></p></div></div></div>`;
     $("#bOc").onclick = async () => {
       const t = $("#oTxt").value.trim(); if (!t) return;
-      try { await q(sb.from("sis_ocorrencias").insert({ contrato_id: c.id, operacao_id: c.operacao_id, usuario_id: S.eu.id, texto: t })); renderRota(); } catch (e) { erro(e); }
+      try { await q(sb.from("sis_ocorrencias").insert({ contrato_id: c.id, operacao_id: c.operacao_id, usuario_id: S.eu.id, texto: t })); fichaRefresh(); } catch (e) { erro(e); }
     };
   },
 
   async documentos(el, c) {
     const docs = await q(sb.from("sis_documentos").select("*").or(`contrato_id.eq.${c.id}${c.operacao_id ? `,operacao_id.eq.${c.operacao_id}` : ""},and(cliente_id.eq.${c.cliente_id},contrato_id.is.null,operacao_id.is.null)`).order("criado_em", { ascending: false }));
     const itens = await q(sb.from("sis_checklist_itens").select("*").eq("ativo", true).order("ordem"));
-    el.innerHTML = `<div class="painel"><div class="cab">Documentos digitalizados</div>
+    const falta = await docsPendentes(c);
+    el.innerHTML = `${falta.length ? `<div class="aviso-pend">📎 <b>Faltam ${falta.length} documento(s) obrigatório(s):</b> ${esc(falta.join(", "))}</div>` : '<div class="aviso-ok">✔ Todos os documentos obrigatórios foram anexados.</div>'}
+      <div class="painel"><div class="cab">Documentos digitalizados</div>
       <table class="grade"><thead><tr><th>Documento</th><th>Arquivo</th><th>Data</th><th>Usuário</th><th>Tipo</th><th class="num">Tamanho</th><th></th></tr></thead><tbody>
       ${docs.map((d) => `<tr><td><b>${esc(d.tipo)}</b></td><td>${esc(d.nome_arquivo)}</td><td>${dtt(d.criado_em)}</td><td>${esc(nomeDe("usuarios", d.usuario_id))}</td><td>${esc((d.mime || "").split("/")[1] || "")}</td><td class="num">${d.tamanho ? Math.ceil(d.tamanho / 1024) + " KB" : "-"}</td>
         <td><button class="btn peq" onclick="abrirDoc('${esc(d.caminho)}')">🔍 Ver / baixar</button></td></tr>`).join("") || '<tr><td colspan="7" class="vazio">Nenhum documento.</td></tr>'}
@@ -214,7 +252,9 @@ const ContratoAbas = {
           if (error) throw error;
           await q(sb.from("sis_documentos").insert({ contrato_id: c.id, cliente_id: c.cliente_id, tipo: $("#dTipo").value, caminho, nome_arquivo: f.name, tamanho: f.size, mime: f.type, usuario_id: S.eu.id }));
         }
-        toast("Documento(s) enviados.", "ok"); renderRota();
+        const f2 = await docsPendentes(c);
+        if (!f2.length && (c.pendencias || []).includes("documento_pendente") && pode("contrato_editar")) await q(sb.from("sis_contratos").update({ pendencias: c.pendencias.filter((x) => x !== "documento_pendente") }).eq("id", c.id));
+        toast(f2.length ? "Documento(s) enviados. Ainda faltam: " + f2.join(", ") : "Documento(s) enviados. Documentação completa.", "ok"); fichaRefresh();
       } catch (e) { erro(e); }
     };
   },
@@ -245,7 +285,7 @@ const ContratoAbas = {
         if (faltam.length && !(c.pendencias || []).includes("documento_pendente")) await q(sb.from("sis_contratos").update({ pendencias: [...(c.pendencias || []), "documento_pendente"] }).eq("id", c.id));
         if (!faltam.length && (c.pendencias || []).includes("documento_pendente")) await q(sb.from("sis_contratos").update({ pendencias: (c.pendencias || []).filter((x) => x !== "documento_pendente") }).eq("id", c.id));
         toast(faltam.length ? `Conferência salva. Faltam ${faltam.length} item(ns) obrigatório(s): pendência marcada.` : "Conferência salva. Documentação completa.", "ok");
-        renderRota();
+        fichaRefresh();
       } catch (e) { erro(e); }
     };
   },
@@ -255,6 +295,13 @@ async function abrirDoc(caminho) {
   const { data, error } = await sb.storage.from("sis-documentos").createSignedUrl(caminho, 300);
   if (error) return erro(error);
   window.open(data.signedUrl, "_blank", "noopener");
+}
+
+// documentos agrupados por tipo: uma linha por documento, arquivos como links
+function tabelaDocsAgrupada(docs) {
+  const g = {};
+  docs.forEach((d) => (g[d.tipo] ||= []).push(d));
+  return Object.entries(g).map(([tipo, l]) => `<tr><td><b>${esc(tipo)}</b></td><td>${l.map((d) => `<a class="arq" onclick="abrirDoc('${esc(d.caminho)}')" title="${esc(d.nome_arquivo)} · ${d.tamanho ? Math.ceil(d.tamanho / 1024) + " KB" : ""}">📄 ${esc(d.nome_arquivo.length > 34 ? d.nome_arquivo.slice(0, 31) + "…" : d.nome_arquivo)}</a>`).join(" ")}</td><td>${dtt(l[0].criado_em)}</td><td>${esc(nomeDe("usuarios", l[0].usuario_id))}</td></tr>`).join("") || '<tr><td colspan="4" class="vazio">Nenhum documento anexado.</td></tr>';
 }
 
 // ---------- OPERAÇÃO ----------
@@ -274,6 +321,7 @@ Rotas.operacao = {
     const oc = await q(sb.from("sis_ocorrencias").select("*").eq("operacao_id", o.id).is("contrato_id", null).order("criado_em"));
     const docs = await q(sb.from("sis_documentos").select("*").or(`operacao_id.eq.${o.id},contrato_id.in.(${cts.map((c) => c.id).join(",") || 0})`).order("criado_em", { ascending: false }));
     const itensDoc = await q(sb.from("sis_checklist_itens").select("nome").eq("ativo", true).order("ordem"));
+    const faltaOp = cts.length ? await docsPendentes(cts[0]) : [];
     const v = o.sis_vinculos;
     el.innerHTML = `
       <div class="painel"><table class="form">
@@ -289,10 +337,11 @@ Rotas.operacao = {
         <div class="painel"><div class="cab">Desembolso</div><table class="form"><tr><th>Quitação</th><td class="num">${brl(o.quitacao_total)}</td></tr><tr><th>Liberação</th><td class="num">${brl(o.liberacao_total)}</td></tr><tr><th>Total</th><td class="num"><b>${brl(o.valor_total)}</b></td></tr><tr><th>Soma das parcelas</th><td class="num">${brl(o.soma_pmt)}</td></tr></table></div>
       </div>
       <div class="painel"><div class="cab cobalto">Contratos</div><div class="rolagem"><table class="grade"><thead><tr>${CAB_CONTRATO}</tr></thead><tbody>
-        ${cts.map((c) => `<tr class="clicavel ${(c.pendencias || []).length ? "pend" : ""}" onclick="ir('contrato?id=${c.id}')">${colunasContrato(c, false)}</tr>`).join("")}</tbody></table></div></div>
+        ${cts.map((c) => `<tr class="clicavel ${(c.pendencias || []).length ? "pend" : ""}" onclick="abrirInline(${c.id}, this)">${colunasContrato(c, false)}</tr>`).join("")}</tbody></table></div></div>
       <div class="painel"><div class="cab">Documentos digitalizados</div>
-        <table class="grade"><thead><tr><th>Documento</th><th>Arquivo</th><th>Data</th><th>Usuário</th><th class="num">Tamanho</th><th></th></tr></thead><tbody>
-        ${docs.map((d) => `<tr><td><b>${esc(d.tipo)}</b></td><td>${esc(d.nome_arquivo)}</td><td>${dtt(d.criado_em)}</td><td>${esc(nomeDe("usuarios", d.usuario_id))}</td><td class="num">${d.tamanho ? Math.ceil(d.tamanho / 1024) + " KB" : "-"}</td><td><button class="btn peq" onclick="abrirDoc('${esc(d.caminho)}')">🔍 Ver / baixar</button></td></tr>`).join("") || '<tr><td colspan="6" class="vazio">Nenhum documento anexado.</td></tr>'}
+        ${faltaOp.length ? `<div class="aviso-pend" style="margin:0;border-radius:0">📎 <b>Pendentes:</b> ${esc(faltaOp.join(", "))}</div>` : '<div class="aviso-ok" style="margin:0;border-radius:0">✔ Documentação obrigatória completa.</div>'}
+        <table class="grade"><thead><tr><th>Documento</th><th>Arquivos</th><th>Data</th><th>Usuário</th></tr></thead><tbody>
+        ${tabelaDocsAgrupada(docs, 6)}
         </tbody></table>
         <div class="corpo linha-filtros" style="justify-content:center;border-top:1px solid var(--linha)">
           <label>Tipo de documento<select class="campo" id="opDocTipo">${itensDoc.map((i) => `<option>${esc(i.nome)}</option>`).join("")}<option>Outro</option></select></label>

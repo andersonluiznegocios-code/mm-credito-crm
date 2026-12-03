@@ -40,7 +40,7 @@ Rotas.contratos = {
     $("#resContratos").innerHTML = `
       <p style="text-align:center"><b>Do total de ${lista.length} contratos encontrados, ${pend} possuem pendência(s).</b> <button class="btn claro peq" id="bExp">⬇ Exportar Excel</button></p>
       <div class="rolagem"><table class="grade"><thead><tr><th><input type="checkbox" id="selTodos"></th>${CAB_CONTRATO}</tr></thead><tbody>
-      ${lista.map((c) => `<tr class="clicavel ${c.devolvido ? "devolvido" : (c.pendencias || []).length ? "pend" : ""}" onclick="ir('contrato?id=${c.id}')">${colunasContrato(c)}</tr>`).join("") || '<tr><td colspan="24" class="vazio">Nenhum contrato.</td></tr>'}
+      ${lista.map((c) => `<tr class="clicavel ${c.devolvido ? "devolvido" : (c.pendencias || []).length ? "pend" : ""}" onclick="abrirInline(${c.id}, this)">${colunasContrato(c)}</tr>`).join("") || '<tr><td colspan="24" class="vazio">Nenhum contrato.</td></tr>'}
       </tbody><tfoot><tr><td colspan="13">Total</td><td class="num">${brl(lista.reduce((s, c) => s + Number(c.valor_producao), 0))}</td><td class="num">${brl(lista.reduce((s, c) => s + Number(c.liberacao), 0))}</td><td class="num">${brl(lista.reduce((s, c) => s + Number(c.total), 0))}</td><td colspan="8"></td></tr></tfoot></table></div>
       ${LEGENDA}${painelAlterarLote()}`;
     $("#selTodos").onchange = (e) => $$(".selc").forEach((c) => (c.checked = e.target.checked));
@@ -105,7 +105,7 @@ Rotas.pendencias = {
     l.forEach((c) => (porOp[c.vendedor_id] = (porOp[c.vendedor_id] || 0) + 1));
     el.innerHTML = `<div class="grid4" style="margin-bottom:14px">${Object.entries(porOp).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([u, n]) => `<div class="kpi vermelho"><div class="rot">${esc(nomeDe("usuarios", u))}</div><div class="val">${n}</div></div>`).join("")}</div>
       <div class="rolagem"><table class="grade"><thead><tr><th><input type="checkbox" id="selTodos"></th>${CAB_CONTRATO}</tr></thead><tbody>
-      ${l.map((c) => `<tr class="clicavel ${c.devolvido ? "devolvido" : "pend"}" onclick="ir('contrato?id=${c.id}')">${colunasContrato(c)}</tr>`).join("") || '<tr><td colspan="24" class="vazio">Nenhuma pendência. 🎉</td></tr>'}</tbody></table></div>${LEGENDA}${painelAlterarLote()}`;
+      ${l.map((c) => `<tr class="clicavel ${c.devolvido ? "devolvido" : "pend"}" onclick="abrirInline(${c.id}, this)">${colunasContrato(c)}</tr>`).join("") || '<tr><td colspan="24" class="vazio">Nenhuma pendência. 🎉</td></tr>'}</tbody></table></div>${LEGENDA}${painelAlterarLote()}`;
     $("#selTodos").onchange = (e) => $$(".selc").forEach((c) => (c.checked = e.target.checked));
     ligarAlterarLote();
   },

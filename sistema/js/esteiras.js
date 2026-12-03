@@ -8,14 +8,14 @@ function colunasContrato(c, comSel = true) {
   const dias = diasDesde(c.esteira_desde), uteis = diasUteisDesde(c.esteira_desde);
   const horas = Math.max(0, Math.floor((Date.now() - new Date(c.esteira_desde)) / 3600000)) % 24;
   return `${comSel ? `<td><input type="checkbox" class="selc" value="${c.id}" onclick="event.stopPropagation()"></td>` : ""}
-    <td><a href="#/contrato?id=${c.id}"><b>${c.id}</b></a></td><td>${esc(c.codigo_provisorio || "")}</td>
+    <td style="white-space:nowrap"><span class="lapis" title="Abrir contrato">✎</span> <b>${c.id}</b></td><td>${esc(c.codigo_provisorio || "")}</td>
     <td>${c.operacao_id ? `<a href="#/operacao?id=${c.operacao_id}" onclick="event.stopPropagation()">${c.operacao_id}</a>` : "-"}</td>
     <td>${esc(SITUACAO[c.situacao])}</td><td>${dt(c.criado_em)}</td>
     <td>${esc(c.sis_clientes?.nome || "")}</td><td style="white-space:nowrap">${cpfFmt(c.sis_clientes?.cpf)}</td>
     <td>${esc(nomeDe("convenios", c.convenio_id))}</td><td>${esc(nomeDe("bancos", c.banco_id))}</td>
     <td class="num">${brl(c.parcela)}</td><td>${esc((c.sis_contrato_dividas || []).map((d) => d.banco_credor).join(", "))}</td>
     <td class="num"><b>${brl(c.valor_producao)}</b></td><td class="num">${brl(c.liberacao)}</td><td class="num">${brl(c.total)}</td>
-    <td>${(c.pendencias || []).map((p) => `<span class="chip" style="background:${PENDENCIAS[p]?.[1]}">${esc(PENDENCIAS[p]?.[0] || p)}</span>`).join(" ")}${c.devolvido ? ' <span class="tag amarela" title="' + esc(c.devolvido_motivo) + '">↩ devolvido</span>' : ""}</td>
+    <td>${(c.pendencias || []).map((p) => `<span class="chip" title="${p === "documento_pendente" ? "Abra o contrato para ver quais documentos faltam" : ""}" style="background:${PENDENCIAS[p]?.[1]}">${esc(PENDENCIAS[p]?.[0] || p)}</span>`).join(" ")}${c.devolvido ? ' <span class="tag amarela" title="' + esc(c.devolvido_motivo) + '">↩ devolvido</span>' : ""}</td>
     <td>${esc(c.tipo_contrato)}</td><td>${esc(c.equipe || "")}</td><td>${esc(nomeDe("tabelas", c.tabela_id))}</td><td>${c.prazo || ""}</td>
     <td>${esc(nomeDe("usuarios", c.vendedor_id))}</td>
     <td>${chipEsteira(est)}</td>
@@ -96,7 +96,7 @@ Rotas.esteiras = {
         <div class="linha-filtros" style="margin-top:8px"><label>Ordenar por<select class="campo" id="fOrd">${opcoesObj({ esteira_desde: "Mais tempo na esteira", criado_em: "Data de início (recentes)", id: "Código do contrato", total: "Valor" }, ord, null)}</select></label><button class="btn" id="bFiltrar">Filtrar</button></div></div></details>
       <div class="paginacao"><span>${chipEsteira(sel)}</span><span>${lista.length} contrato(s) · ${rs(lista.reduce((s, c) => s + Number(c.total), 0))}</span></div>
       <div class="rolagem"><table class="grade"><thead><tr><th><input type="checkbox" id="selTodos"></th>${CAB_CONTRATO}</tr></thead><tbody>
-        ${lista.map((c) => `<tr class="clicavel ${c.devolvido ? "devolvido" : (c.pendencias || []).length ? "pend" : ""}" onclick="ir('contrato?id=${c.id}')">${colunasContrato(c)}</tr>`).join("") || '<tr><td colspan="24" class="vazio">Nenhum contrato nesta esteira.</td></tr>'}
+        ${lista.map((c) => `<tr class="clicavel ${c.devolvido ? "devolvido" : (c.pendencias || []).length ? "pend" : ""}" onclick="abrirInline(${c.id}, this)">${colunasContrato(c)}</tr>`).join("") || '<tr><td colspan="24" class="vazio">Nenhum contrato nesta esteira.</td></tr>'}
       </tbody></table></div>
       ${LEGENDA}
       ${painelAlterarLote()}`;

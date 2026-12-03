@@ -177,3 +177,75 @@ input.campo.peq { min-width: 90px; width: 110px; }
 .ocorrencia small { color: var(--cinza); display: block; margin-top: 2px; }
 .acesso-negado { text-align: center; padding: 50px; }
 .acesso-negado h2 { color: var(--perigo); font-size: 34px; }
+
+/* =====================================================================
+   LAYOUT NO PADRÃO CREDBASE (tela clara, compacta, tabelas densas)
+   mantendo as cores da MM: azul-marinho, cobalto, mostarda e creme
+   ===================================================================== */
+body { font-family: Verdana, Tahoma, "Barlow", sans-serif; font-size: 11px; background: #fff; }
+.topo { background: #f3f3f3; color: var(--marinho); border-bottom: 2px solid var(--mostarda); height: 34px; }
+.topo .marca { font-size: 18px; color: var(--marinho); }
+.topo .marca img { height: 24px; }
+.topo .usuario { font-family: Verdana, sans-serif; font-size: 11px; }
+.topo .usuario b { color: var(--marinho); }
+.topo .acoes-topo button { color: var(--marinho); border-color: #c9c9c9; padding: 3px 8px; font-size: 11px; }
+.topo .busca input { border: 1px solid #c9c9c9; padding: 3px 7px; font-size: 11px; width: 170px; }
+.lateral { top: 34px; width: 36px; background: #f3f3f3; border-right: 1px solid #c9c9c9; }
+.lateral.aberta { width: 230px; }
+.lateral .modulo { color: var(--marinho); padding: 7px 6px; font-size: 13px; font-weight: 700; gap: 8px; }
+.lateral .modulo .ic { font-size: 16px; width: 22px; }
+.lateral .modulo:hover, .lateral .modulo.ativo { background: #fbecc0; color: var(--marinho); border-left-color: var(--mostarda); }
+.submenu { top: 34px; left: 36px; background: #f6f6f6; border-right: 1px solid #c9c9c9; box-shadow: 4px 0 10px rgba(0,0,0,.08); }
+.lateral.aberta + .submenu { left: 230px; }
+.submenu h2 { font-size: 20px; }
+.submenu h4 { font-family: Verdana, sans-serif; font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--marinho); margin-top: 12px; }
+.submenu a { font-size: 11px; padding: 4px 0 4px 10px; }
+.submenu a::before { top: 9px; width: 4px; height: 4px; }
+.conteudo { margin: 34px 0 0 36px; padding: 6px 14px 40px; }
+.trilha { font-size: 10px; color: #777; }
+.rodape { left: 36px; font-size: 10px; background: #f3f3f3; }
+
+.painel { border-radius: 0; border: 1px solid #d6d6d6; margin-bottom: 10px; }
+.painel > .cab { padding: 3px 8px; font-family: Verdana, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0; }
+.painel > .corpo { padding: 8px; }
+table.grade th { font-family: Verdana, sans-serif; font-size: 10px; padding: 4px 5px; background: var(--marinho-2); }
+table.grade td { padding: 3px 5px; font-size: 10px; border-bottom: 1px solid #ececec; }
+table.grade tr:nth-child(even) td { background: #fafafa; }
+table.grade tr:hover td { background: #fff6dc; }
+table.grade tr.pend td { background: #fde4e4; }
+table.grade tr.devolvido td { background: #fff3cd; }
+table.grade tr.aberta td { background: #fbecc0 !important; font-weight: 700; }
+table.grade tfoot td { background: #eef1f8; }
+table.form th { font-size: 11px; padding: 3px 6px; background: #f3f3f3; width: 190px; }
+table.form td { padding: 3px 6px; font-size: 11px; }
+input.campo, select.campo, textarea.campo { padding: 2px 5px; border-radius: 0; border: 1px solid #bdbdbd; font-size: 11px; min-width: 150px; }
+textarea.campo { min-height: 50px; }
+.btn { border-radius: 3px; padding: 3px 10px; font-size: 11px; }
+.btn-sorteio { font-size: 13px; padding: 6px 18px; border-radius: 4px; font-family: Verdana, sans-serif; letter-spacing: 0; }
+.chip { font-size: 9px; padding: 1px 6px; border-radius: 3px; }
+.tag { font-size: 10px; }
+.kpi { border-radius: 0; padding: 6px 10px; }
+.kpi .rot { font-size: 10px; }
+.kpi .val { font-size: 22px; }
+h1 { font-size: 24px !important; }
+h2 { font-size: 20px; }
+.abas { border-bottom: 2px solid var(--marinho); margin-bottom: 8px; }
+.abas button { border-radius: 0; background: #fff; border: 1px solid #c9c9c9; border-bottom: none; padding: 4px 12px; font-size: 11px; font-family: Verdana, sans-serif; margin-right: -1px; }
+.abas button.ativa { background: #fff; color: #c00000; text-decoration: underline; border-top: 3px solid var(--mostarda); }
+.abas.sub button.ativa { background: #fff; color: #c00000; }
+.paginacao { border-radius: 0; padding: 2px 8px; font-size: 11px; }
+.legenda { font-size: 10px; }
+.calculo .bloco .r, .calculo .bloco .v { font-size: 11px; padding: 2px 10px; }
+.barra-acoes { border-radius: 0; padding: 5px; }
+.barra-acoes a { font-size: 11px; }
+.fundo-modal .modal { border-radius: 0; }
+.modal .cab { font-family: Verdana, sans-serif; font-size: 12px; font-weight: 700; padding: 5px 10px; }
+
+/* ficha aberta dentro da linha (igual ao CredBase) */
+tr.linha-ficha > td { padding: 0 !important; background: #fff !important; border-left: 22px solid var(--marinho-2); }
+.ficha-inline { padding: 6px 8px 10px; }
+.lapis { display: inline-block; background: var(--marinho-2); color: #fff; padding: 0 4px; border-radius: 2px; font-size: 11px; }
+.aviso-pend { background: #fde4e4; border: 1px solid #f2b8b8; color: #7a1010; padding: 5px 8px; margin-bottom: 8px; font-size: 11px; }
+.aviso-ok { background: #e5f4e4; border: 1px solid #b9dcb6; color: #1b5e20; padding: 5px 8px; margin-bottom: 8px; font-size: 11px; }
+a.arq { display: inline-block; cursor: pointer; background: #eef1f8; border: 1px solid #d3d9ea; padding: 1px 6px; margin: 1px 2px; text-decoration: none; color: var(--marinho); white-space: nowrap; }
+a.arq:hover { background: #fbecc0; }
