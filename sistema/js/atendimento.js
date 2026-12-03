@@ -194,6 +194,7 @@ const ClienteAbas = {
     window.excluirCredor = async (id) => { if (await confirmar("Excluir este credor?")) { try { await q(sb.from("sis_credores").delete().eq("id", id)); renderRota(); } catch (e) { erro(e); } } };
 
     // selects encadeados banco → tabela → prazo
+    let resultado = {};
     const cfg = {};
     produtos.forEach((pr) => {
       const sB = $(`[data-banco="${pr}"]`), sT = $(`[data-tabela="${pr}"]`), sP = $(`[data-prazo="${pr}"]`), sF = $(`[data-fator="${pr}"]`);
@@ -220,7 +221,6 @@ const ClienteAbas = {
       </tbody><tfoot><tr><td colspan="2">Contrato de ${PRODUTO[pr]}</td><td class="num" data-q></td><td class="num" data-p></td><td class="num" data-l></td><td class="num" data-t></td></tr></tfoot></table>`).join("");
     $$("#simGrade input").forEach((i) => (i.oninput = i.onchange = calc));
 
-    let resultado = {};
     function calc() {
       resultado = {};
       let tq = 0, tl = 0, tt = 0, tp = 0;
