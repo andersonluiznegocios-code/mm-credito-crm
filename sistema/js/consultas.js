@@ -7,41 +7,103 @@ function periodoPadrao(p) {
 }
 
 Rotas.contratos = {
-  modulo: "consig", titulo: "Consignado - Listagem de Contratos", trilha: "Crédito Consignado >> BackOffice >> Contratos",
+  modulo: "consig", titulo: "Consignado - Listagem de contratos", trilha: "Crédito Consignado >> BackOffice >> Contratos",
   async render(el, p) {
     const temFiltro = Object.keys(p).length > 0;
+    const sitSel = listaParam(p.sit);
+    const estSel = listaParam(p.est);
+    const tabSel = listaParam(p.tab);
+    const equipes = [...new Set(S.cache.usuarios.map((u) => u.equipe).filter(Boolean))].sort().map((e) => ({ id: e, nome: e }));
+    const ck = (nome, lista, selec) => `<div class="lista-ck"><label><input type="checkbox" data-todos="${nome}"> <b>Marcar todos</b></label>${lista.map((i) => `<label><input type="checkbox" class="${nome}" value="${esc(i.id)}" ${selec.includes(String(i.id)) ? "checked" : ""}> ${esc(i.nome)}</label>`).join("")}</div>`;
     el.innerHTML = `
-      <details class="painel" ${temFiltro ? "" : "open"}><summary class="cab" style="cursor:pointer;list-style:none">🔎 Filtros</summary><div class="corpo">
-        ${filtrosContratoHTML(p)}
-        <div class="linha-filtros" style="margin-top:10px">
-          <label>Situação<select class="campo" id="fSit">${opcoesObj(SITUACAO, p.situacao, "Indiferente")}</select></label>
-          <label>Esteira<select class="campo" id="fEst">${opcoes(S.cache.esteiras, p.esteira, "Indiferente")}</select></label>
-          <label>Tipo<select class="campo" id="fTipo">${opcoes(S.cache.tipos.map((t) => ({ id: t.nome, nome: t.nome })), p.tipo, "Indiferente")}</select></label>
-          <label>Código<input class="campo peq" id="fCod" value="${esc(p.cod || "")}"></label>
-          <label>Data início de<input type="date" class="campo" id="fDe" value="${esc(p.de || "")}"></label><label>até<input type="date" class="campo" id="fAte" value="${esc(p.ate || "")}"></label>
-          <label>Averbação de<input type="date" class="campo" id="fAvDe" value="${esc(p.avde || "")}"></label><label>até<input type="date" class="campo" id="fAvAte" value="${esc(p.avate || "")}"></label>
-          <button class="btn mostarda" id="bFiltrar">Filtrar</button></div></div></details>
-      <div id="resContratos">${temFiltro ? '<div class="carregando">Buscando…</div>' : '<div class="vazio">Use os filtros e clique em Filtrar.</div>'}</div>`;
-    $("#bFiltrar").onclick = () => ir("contratos?" + (paramsStr({ ...lerFiltrosContrato(), situacao: $("#fSit").value, esteira: $("#fEst").value, tipo: $("#fTipo").value, cod: $("#fCod").value, de: $("#fDe").value, ate: $("#fAte").value, avde: $("#fAvDe").value, avate: $("#fAvAte").value, meus: p.meus || "" }) || "todos=1"));
+      <details class="painel" ${temFiltro ? "" : "open"} style="border:none"><summary class="cab" style="cursor:pointer;list-style:none;background:#eee;color:#333">Contratos <span style="float:right;font-weight:400">🔎 filtro</span></summary>
+      <div class="filtro-cb" style="margin-top:8px"><div class="t">Filtros</div>
+        <div class="sec">Cliente</div>
+        <table><tr><th>CPF</th><td><input class="campo peq" id="fCpf" value="${esc(p.cpf || "")}"></td></tr></table>
+        <div class="sec">Detalhes do Contrato</div>
+        <table>
+          <tr><th>Situação</th><td>${Object.entries(SITUACAO).map(([k, n]) => `<label style="margin-right:10px"><input type="checkbox" class="fSit" value="${k}" ${sitSel.includes(k) ? "checked" : ""}> ${n}</label>`).join("")}</td></tr>
+          <tr><th>Equipe</th><td>${multiSel("fEquipe", equipes, listaParam(p.equipe))}</td></tr>
+          <tr><th>Banco</th><td>${multiSel("fBanco", S.cache.bancos.filter((b) => b.opera), listaParam(p.banco))}</td></tr>
+          <tr><th>Tipo</th><td>${multiSel("fTipo", S.cache.tipos.map((t) => ({ id: t.nome, nome: t.nome })), listaParam(p.tipo))}</td></tr>
+          <tr><th>Convênio</th><td>${multiSel("fConv", S.cache.convenios, listaParam(p.convenio))}</td></tr>
+          <tr><th>Digitação</th><td><select class="campo" id="fDig" style="min-width:100px">${opcoesObj({ pendente: "Pendente", digitado: "Digitado", indisponivel: "Indisponível" }, p.digitacao, "Indiferente")}</select></td></tr>
+          <tr><th>Liberação</th><td><select class="campo" id="fLib" style="min-width:100px">${opcoesObj({ indisponivel: "Indisponível", pendente: "Pendente", realizada: "Realizada" }, p.liberacao, "Indiferente")}</select></td></tr>
+          <tr><th>Formalização</th><td><select class="campo" id="fForm" style="min-width:100px">${opcoesObj({ pendente: "Pendente", formalizado: "Formalizado" }, p.formalizacao, "Indiferente")}</select></td></tr>
+          <tr><th>Pendências</th><td>${multiSel("fPend", Object.entries(PENDENCIAS).map(([k, v]) => ({ id: k, nome: v[0] })), listaParam(p.pend))} <label><input type="checkbox" id="fDev" ${p.devolvido ? "checked" : ""}> só devolvidos para ajuste</label></td></tr>
+          <tr><th>Motivo de cancelamento</th><td>${multiSel("fMot", S.cache.motivos, listaParam(p.motivo))}</td></tr>
+          <tr><th>Código</th><td><input class="campo peq" id="fCod" value="${esc(p.cod || "")}"></td></tr>
+        </table>
+        <div class="sec">Esteira</div>
+        ${ck("fEst", [{ id: "sem", nome: "Contratos que não tenham uma esteira definida" }, ...S.cache.esteiras], estSel)}
+        <div class="sec">Tabelas</div>
+        ${ck("fTab", S.cache.tabelas.map((t) => ({ id: t.id, nome: nomeDe("bancos", t.banco_id) + " · " + t.nome + " · " + (PRODUTO[t.produto] || "") })), tabSel)}
+        <div class="sec">Datas</div>
+        <div class="datas">
+          <div><b>Data início</b><br>Inicial <input type="date" class="campo" id="fDe" value="${esc(p.de || "")}" style="min-width:0"><br>Final <input type="date" class="campo" id="fAte" value="${esc(p.ate || "")}" style="min-width:0"></div>
+          <div><b>Data averbação</b><br>Inicial <input type="date" class="campo" id="fAvDe" value="${esc(p.avde || "")}" style="min-width:0"><br>Final <input type="date" class="campo" id="fAvAte" value="${esc(p.avate || "")}" style="min-width:0"></div>
+          <div><b>Data liberação</b><br>Inicial <input type="date" class="campo" id="fLbDe" value="${esc(p.lbde || "")}" style="min-width:0"><br>Final <input type="date" class="campo" id="fLbAte" value="${esc(p.lbate || "")}" style="min-width:0"></div>
+        </div>
+        <div class="sec">Vendedor / Comissão</div>
+        <table>
+          ${pode("contratos_ver_todos") ? `<tr><th>Vendedor</th><td>${multiSel("fVend", S.cache.usuarios, listaParam(p.vendedor))}</td></tr>
+          <tr><th>Perfil</th><td>${multiSel("fPerf", Object.entries(PERFIS).map(([k, v]) => ({ id: k, nome: v })), listaParam(p.perfil))}</td></tr>` : ""}
+          <tr><th>Ordenação</th><td><select class="campo" id="fOrd">${opcoesObj({ id: "Código do contrato", cliente: "Cliente", criado_em: "Data de início", esteira_desde: "Tempo na esteira", total: "Valor" }, p.ord || "id", null)}</select></td></tr>
+        </table>
+        <div class="acoes"><button class="btn claro" id="bLimpar">Limpar</button> <button class="btn mostarda" id="bFiltrar">Filtrar</button></div>
+      </div></details>
+      <div id="resContratos">${temFiltro ? '<div class="carregando">Buscando…</div>' : '<div class="vazio">Escolha os filtros e clique em Filtrar.</div>'}</div>`;
+    $$("[data-todos]", el).forEach((t) => (t.onchange = () => $$("." + t.dataset.todos, el).forEach((c) => (c.checked = t.checked))));
+    $("#bLimpar").onclick = () => ir("contratos");
+    $("#bFiltrar").onclick = () => {
+      const f = {
+        cpf: $("#fCpf").value, sit: $$(".fSit:checked").map((c) => c.value).join(","), equipe: lerMulti("fEquipe"), banco: lerMulti("fBanco"),
+        tipo: lerMulti("fTipo"), convenio: lerMulti("fConv"), digitacao: $("#fDig").value, liberacao: $("#fLib").value, formalizacao: $("#fForm").value,
+        pend: lerMulti("fPend"), devolvido: $("#fDev").checked ? "1" : "", motivo: lerMulti("fMot"), cod: $("#fCod").value,
+        est: $$(".fEst:checked").map((c) => c.value).join(","), tab: $$(".fTab:checked").map((c) => c.value).join(","),
+        de: $("#fDe").value, ate: $("#fAte").value, avde: $("#fAvDe").value, avate: $("#fAvAte").value, lbde: $("#fLbDe").value, lbate: $("#fLbAte").value,
+        vendedor: lerMulti("fVend"), perfil: lerMulti("fPerf"), ord: $("#fOrd").value, meus: p.meus || "",
+      };
+      ir("contratos?" + (paramsStr(f) || "todos=1"));
+    };
     if (!temFiltro) return;
     let qy = sb.from("sis_contratos").select(p.cpf ? SEL_CONTRATO.replace("sis_clientes(", "sis_clientes!inner(") : SEL_CONTRATO);
-    qy = aplicarFiltrosContrato(qy, p);
+    if (p.cpf) qy = qy.eq("sis_clientes.cpf", soDig(p.cpf).padStart(11, "0"));
+    const lst = (k) => listaParam(p[k]);
+    if (lst("sit").length) qy = qy.in("situacao", lst("sit"));
+    if (lst("equipe").length) qy = qy.in("equipe", lst("equipe"));
+    if (lst("banco").length) qy = qy.in("banco_id", lst("banco"));
+    if (lst("tipo").length) qy = qy.in("tipo_contrato", lst("tipo"));
+    if (lst("convenio").length) qy = qy.in("convenio_id", lst("convenio"));
+    if (lst("motivo").length) qy = qy.in("motivo_cancelamento_id", lst("motivo"));
+    if (lst("tab").length) qy = qy.in("tabela_id", lst("tab"));
+    if (lst("pend").length) qy = qy.overlaps("pendencias", lst("pend"));
+    if (lst("est").length) { const ids = lst("est").filter((x) => x !== "sem"); qy = lst("est").includes("sem") ? qy.or(`esteira_id.is.null${ids.length ? `,esteira_id.in.(${ids.join(",")})` : ""}`) : qy.in("esteira_id", ids); }
+    let vends = lst("vendedor");
+    if (lst("perfil").length) { const porPerfil = S.cache.usuarios.filter((u) => lst("perfil").includes(u.perfil)).map((u) => u.id); vends = vends.length ? vends.filter((v) => porPerfil.includes(v)) : porPerfil; if (!vends.length) vends = ["00000000-0000-0000-0000-000000000000"]; }
+    if (vends.length) qy = qy.in("vendedor_id", vends);
     if (p.meus) qy = qy.eq("vendedor_id", S.eu.id);
-    if (p.situacao) qy = qy.eq("situacao", p.situacao);
-    if (p.esteira) qy = qy.eq("esteira_id", p.esteira);
-    if (p.tipo) qy = qy.eq("tipo_contrato", p.tipo);
+    if (p.digitacao) qy = qy.eq("digitacao_situacao", p.digitacao);
+    if (p.liberacao) qy = qy.eq("liberacao_situacao", p.liberacao);
+    if (p.formalizacao) qy = qy.eq("formalizacao_situacao", p.formalizacao);
+    if (p.devolvido) qy = qy.eq("devolvido", true);
     if (p.cod) qy = qy.eq("id", soDig(p.cod) || 0);
     if (p.de) qy = qy.gte("criado_em", p.de + "T00:00:00");
     if (p.ate) qy = qy.lte("criado_em", p.ate + "T23:59:59");
     if (p.avde) qy = qy.gte("averbacao_data", p.avde);
     if (p.avate) qy = qy.lte("averbacao_data", p.avate);
-    const lista = await q(qy.order("id", { ascending: false }).limit(3000));
+    if (p.lbde) qy = qy.gte("liberacao_data", p.lbde);
+    if (p.lbate) qy = qy.lte("liberacao_data", p.lbate);
+    const ord = p.ord || "id";
+    let lista = await q(qy.order(ord === "cliente" ? "id" : ord, { ascending: ord === "esteira_desde" }).limit(3000));
+    if (ord === "cliente") lista.sort((a, b) => (a.sis_clientes?.nome || "").localeCompare(b.sis_clientes?.nome || ""));
     const pend = lista.filter((c) => (c.pendencias || []).length).length;
+    const soma = (k) => brl(lista.filter((c) => c.situacao !== "cancelado").reduce((s, c) => s + Number(c[k]), 0));
     $("#resContratos").innerHTML = `
       <p style="text-align:center"><b>Do total de ${lista.length} contratos encontrados, ${pend} possuem pendência(s).</b> <button class="btn claro peq" id="bExp">⬇ Exportar Excel</button></p>
       <div class="rolagem"><table class="grade"><thead><tr><th><input type="checkbox" id="selTodos"></th>${CAB_CONTRATO}</tr></thead><tbody>
-      ${lista.map((c) => `<tr class="clicavel ${c.devolvido ? "devolvido" : (c.pendencias || []).length ? "pend" : ""}" onclick="abrirInline(${c.id}, this)">${colunasContrato(c)}</tr>`).join("") || '<tr><td colspan="24" class="vazio">Nenhum contrato.</td></tr>'}
-      </tbody><tfoot><tr><td colspan="13">Total</td><td class="num">${brl(lista.reduce((s, c) => s + Number(c.valor_producao), 0))}</td><td class="num">${brl(lista.reduce((s, c) => s + Number(c.liberacao), 0))}</td><td class="num">${brl(lista.reduce((s, c) => s + Number(c.total), 0))}</td><td colspan="8"></td></tr></tfoot></table></div>
+      ${lista.map((c) => `<tr class="clicavel ${c.situacao === "cancelado" ? "cancelado" : c.devolvido ? "devolvido" : (c.pendencias || []).length ? "pend" : ""}" onclick="abrirInline(${c.id}, this)">${colunasContrato(c)}</tr>`).join("") || '<tr><td colspan="24" class="vazio">Nenhum contrato.</td></tr>'}
+      </tbody><tfoot><tr><td colspan="13">Total (sem cancelados)</td><td class="num">${soma("valor_producao")}</td><td class="num">${soma("liberacao")}</td><td class="num">${soma("total")}</td><td colspan="8"></td></tr></tfoot></table></div>
       ${LEGENDA}${painelAlterarLote()}`;
     $("#selTodos").onchange = (e) => $$(".selc").forEach((c) => (c.checked = e.target.checked));
     ligarAlterarLote();

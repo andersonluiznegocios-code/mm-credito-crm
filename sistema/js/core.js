@@ -271,3 +271,28 @@ Rotas.inicio = {
       <div class="painel"><div class="cab cobalto">Minhas últimas operações</div>${tabelaOperacoes(minhasOps)}<p style="text-align:center"><a href="#/operacoes?minhas=1">Ver todas →</a></p></div>`;
   },
 };
+
+// ---------- seleção múltipla com busca ("Selecione ...") ----------
+function multiSel(id, lista, selecionados = []) {
+  const sel = new Set((selecionados || []).map(String));
+  const rot = () => lista.filter((i) => sel.has(String(i.id))).map((i) => i.nome);
+  setTimeout(() => {
+    const box = document.getElementById(id);
+    if (!box) return;
+    const mostrar = () => { const r = rot(); $(".ms-val", box).innerHTML = r.length ? r.map((n) => `<span class="ms-chip">${esc(n)}</span>`).join("") : '<span class="muted">Selecione ...</span>'; };
+    box.dataset.valor = [...sel].join(",");
+    $(".ms-val", box).onclick = () => {
+      const dd = $(".ms-dd", box);
+      dd.style.display = dd.style.display === "block" ? "none" : "block";
+      if (dd.style.display === "block") $("input.ms-busca", dd).focus();
+    };
+    $("input.ms-busca", box).oninput = (e) => { const t = normalizarCabecalho(e.target.value); $$(".ms-op", box).forEach((o) => (o.style.display = normalizarCabecalho(o.textContent).includes(t) ? "" : "none")); };
+    $$(".ms-op input", box).forEach((c) => (c.onchange = () => { c.checked ? sel.add(c.value) : sel.delete(c.value); box.dataset.valor = [...sel].join(","); mostrar(); }));
+    document.addEventListener("click", (e) => { if (!box.contains(e.target)) $(".ms-dd", box).style.display = "none"; });
+    mostrar();
+  });
+  return `<div class="ms" id="${id}"><div class="ms-val"></div><div class="ms-dd"><input class="campo ms-busca" placeholder="buscar…">
+    ${lista.map((i) => `<label class="ms-op"><input type="checkbox" value="${esc(i.id)}" ${sel.has(String(i.id)) ? "checked" : ""}> ${esc(i.nome)}</label>`).join("")}</div></div>`;
+}
+const lerMulti = (id) => (document.getElementById(id)?.dataset.valor || "");
+const listaParam = (v) => String(v || "").split(",").filter(Boolean);

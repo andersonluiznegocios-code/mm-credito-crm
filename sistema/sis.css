@@ -249,3 +249,25 @@ tr.linha-ficha > td { padding: 0 !important; background: #fff !important; border
 .aviso-ok { background: #e5f4e4; border: 1px solid #b9dcb6; color: #1b5e20; padding: 5px 8px; margin-bottom: 8px; font-size: 11px; }
 a.arq { display: inline-block; cursor: pointer; background: #eef1f8; border: 1px solid #d3d9ea; padding: 1px 6px; margin: 1px 2px; text-decoration: none; color: var(--marinho); white-space: nowrap; }
 a.arq:hover { background: #fbecc0; }
+
+/* seleção múltipla e filtro de contratos (padrão CredBase) */
+.ms { position: relative; min-width: 270px; max-width: 520px; }
+.ms-val { background: #f1f2f6; border: 1px solid #d9dbe3; border-radius: 4px; padding: 7px 8px; cursor: pointer; min-height: 30px; display: flex; flex-wrap: wrap; gap: 3px; }
+.ms-chip { background: var(--marinho-2); color: #fff; padding: 1px 6px; border-radius: 3px; font-size: 10px; }
+.ms-dd { display: none; position: absolute; z-index: 40; top: 100%; left: 0; right: 0; background: #fff; border: 1px solid #bdbdbd; max-height: 260px; overflow-y: auto; padding: 5px; box-shadow: 0 6px 16px rgba(0,0,0,.15); }
+.ms-dd .ms-busca { width: 100%; margin-bottom: 4px; }
+.ms-op { display: block; padding: 3px 4px; cursor: pointer; }
+.ms-op:hover { background: #fbecc0; }
+.filtro-cb { border: 2px solid var(--marinho); border-radius: 8px; overflow: hidden; margin: 0 auto 10px; max-width: 1200px; }
+.filtro-cb > .t { background: var(--marinho); color: #fff; text-align: center; font-weight: 700; padding: 5px; font-size: 13px; }
+.filtro-cb .sec { background: #c9d6ef; color: var(--marinho); text-align: center; font-weight: 700; padding: 2px; border-top: 1px solid #9fb2d9; border-bottom: 1px solid #9fb2d9; }
+.filtro-cb table { width: 100%; border-collapse: collapse; }
+.filtro-cb th { text-align: left; width: 300px; padding: 4px 6px; background: #f6f6f6; border-bottom: 1px solid #e3e3e3; }
+.filtro-cb td { padding: 4px 6px; border-bottom: 1px solid #e3e3e3; }
+.filtro-cb .lista-ck { max-height: 170px; overflow-y: auto; border: 1px solid #ddd; }
+.filtro-cb .lista-ck label { display: block; padding: 2px 6px; border-bottom: 1px solid #f0f0f0; }
+.filtro-cb .datas { display: grid; grid-template-columns: repeat(3, 1fr); }
+.filtro-cb .datas > div { padding: 6px; border-right: 1px solid #e3e3e3; }
+.filtro-cb .acoes { text-align: center; padding: 8px; background: #f6f6f6; }
+table.grade tr.cancelado td { color: #999; text-decoration: line-through; text-decoration-color: #c62828; }
+table.grade tr.cancelado td:last-child, table.grade tr.cancelado td:first-child { text-decoration: none; }
