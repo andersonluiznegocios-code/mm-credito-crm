@@ -749,3 +749,12 @@ begin
   if not sis_pode('usuarios') then raise exception 'Sem permissão.'; end if;
   return (select id from auth.users where lower(email) = lower(p_email) limit 1);
 end $$;
+
+-- funções só para usuário logado (nada exposto ao público)
+revoke execute on function sis_ativo(), sis_meu_perfil(), sis_pode(text), sis_contrato_antes(), sis_contrato_depois(),
+  sis_devolver(bigint[], text), sis_reenviar(bigint[], text), sis_mover_esteira(bigint[], int, text), sis_gravar_operacao(jsonb),
+  sis_sortear(int), sis_tabular(bigint, int, text, timestamptz, text), sis_liberar(bigint), sis_id_por_email(text) from public, anon;
+grant execute on function sis_ativo(), sis_meu_perfil(), sis_pode(text), sis_devolver(bigint[], text), sis_reenviar(bigint[], text),
+  sis_mover_esteira(bigint[], int, text), sis_gravar_operacao(jsonb), sis_sortear(int), sis_tabular(bigint, int, text, timestamptz, text),
+  sis_liberar(bigint), sis_id_por_email(text) to authenticated;
+revoke execute on function sis_contrato_antes(), sis_contrato_depois() from authenticated;
