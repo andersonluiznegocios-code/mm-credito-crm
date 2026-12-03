@@ -311,7 +311,7 @@ const ClienteAbas = {
           <tr><th>Vendedor</th><td><select class="campo" id="gVend">${opcoes(usuarios, S.eu.id, null)}</select></td></tr>
           <tr><th>Auditor</th><td><select class="campo" id="gAud">${opcoes(usuarios, "", "Sem auditor")}</select></td></tr>
           <tr><th>Tipo de recebimento</th><td><select class="campo" id="gTRec">${opcoesObj({ conta_corrente: "Conta corrente", conta_poupanca: "Conta poupança", ordem_pagamento: "Ordem de pagamento", pix: "PIX" }, "conta_corrente", null)}</select></td></tr>
-          <tr><th>Senha de averbação</th><td><input class="campo" id="gSenhaAv" autocomplete="off"></td></tr></table></div>
+          <tr><th>Senha de averbação</th><td><input class="campo" id="gSenhaAv" name="averb_${Date.now()}" autocomplete="off" data-lpignore="true"></td></tr></table></div>
         <div class="painel"><div class="cab cobalto">Contratos desta operação</div>
           <table class="grade"><thead><tr><th>Banco</th><th>Tabela</th><th>Prazo</th><th>Produto</th><th>Credores</th><th class="num">Parcela</th><th class="num">Dívida</th><th class="num">Liberação</th><th class="num">Total</th></tr></thead><tbody>
           ${payload.contratos.map((c) => `<tr><td>${esc(c._r.banco)}</td><td>${esc(c._r.tabela)}</td><td>${c._r.prazo}</td><td>${PRODUTO[c.produto]}</td><td>${esc(c._r.credores || "margem livre")}</td><td class="num">${brl(c._r.P)}</td><td class="num">${brl(c._r.Q)}</td><td class="num">${brl(c._r.L)}</td><td class="num"><b>${brl(c._r.T)}</b></td></tr>`).join("")}
@@ -333,7 +333,7 @@ const ClienteAbas = {
           <p id="statusDocs" style="margin:8px 0"></p>
           <p style="text-align:center"><button class="btn" id="bAbrirDocs">📎 Anexar documentos</button></p></div></div>
         <div class="painel centro" style="max-width:620px"><div class="cab mostarda">Confirmação de registro</div><div class="corpo">
-          <table class="form"><tr><th>Sua senha do sistema</th><td><input type="password" class="campo" id="gSenha" autocomplete="current-password"></td></tr></table>
+          <table class="form"><tr><th>Sua senha do sistema</th><td><input type="text" autocomplete="username" value="${esc(S.eu.email || "")}" style="position:absolute;left:-9999px" tabindex="-1" aria-hidden="true" readonly><input type="password" class="campo" id="gSenha" autocomplete="current-password"></td></tr></table>
           <p id="gAvisoDoc" style="display:none"><label><input type="checkbox" id="gComPend"> Gravar mesmo assim, com a pendência <b>Documento pendente</b></label></p>
           <p style="text-align:center"><button class="btn claro" id="bVoltarSim">← Voltar para a simulação</button> <button class="btn mostarda btn-sorteio" id="bGravar">💾 Gravar</button></p></div></div>`;
 
