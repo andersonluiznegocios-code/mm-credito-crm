@@ -127,6 +127,7 @@ function montarLayout() {
     <div class="marca" onclick="ir('inicio')"><img src="../logo.png" alt=""> MM CRÉDITO</div>
     <div class="acoes-topo"><button type="button" onclick="abrirRotinas()">📘 Rotinas de Crédito</button></div>
     <div class="busca"><input id="buscaCpf" placeholder="Buscar CPF ou nº contrato" onkeydown="if(event.key==='Enter')buscaGlobal(this.value)"></div>
+    <div class="sino" id="sino" onclick="abrirAvisos()" title="Avisos dos seus contratos">🔔<span id="sinoN"></span></div>
     <div class="usuario">Usuário: <b>${esc(S.eu.nome)}</b> · ${esc(PERFIS[S.eu.perfil])}</div>
     <div class="acoes-topo"><button type="button" onclick="sair()">Sair</button></div>
   </div>
@@ -210,6 +211,7 @@ async function iniciar() {
   await carregarCache();
   montarLayout();
   renderRota();
+  iniciarAvisos();
 }
 
 // ---------- busca global e rotinas ----------
@@ -296,3 +298,41 @@ function multiSel(id, lista, selecionados = []) {
 }
 const lerMulti = (id) => (document.getElementById(id)?.dataset.valor || "");
 const listaParam = (v) => String(v || "").split(",").filter(Boolean);
+
+
+// ---------- avisos (popup quando alguém mexe no seu contrato) ----------
+async function contarAvisos() {
+  const n = await q(sb.from("sis_avisos").select("id", { count: "exact", head: true }).eq("usuario_id", S.eu.id).eq("lido", false));
+  const el = $("#sinoN"); if (el) { el.textContent = n || ""; el.style.display = n ? "" : "none"; }
+}
+function bipe() {
+  try { const ctx = new (window.AudioContext || window.webkitAudioContext)(); const o = ctx.createOscillator(), g = ctx.createGain(); o.connect(g); g.connect(ctx.destination); o.frequency.value = 880; g.gain.value = 0.12; o.start(); setTimeout(() => { o.stop(); ctx.close(); }, 300); } catch (e) {}
+}
+function popupAviso(a) {
+  let box = $("#popAvisos");
+  if (!box) { box = document.createElement("div"); box.id = "popAvisos"; document.body.appendChild(box); }
+  const card = document.createElement("div");
+  card.className = "pop-aviso";
+  const [titulo, ...resto] = a.texto.split("\n");
+  card.innerHTML = `<div class="pa-t">🔔 ${esc(titulo)}</div><div class="pa-c">${esc(resto.join("\n"))}</div>
+    <div class="pa-r"><span class="muted">${esc(nomeDe("usuarios", a.autor_id))} · ${dtt(a.criado_em)}</span>
+    <span><button class="btn peq" data-abrir>Abrir contrato</button> <button class="btn claro peq" data-ok>OK</button></span></div>`;
+  const lido = async () => { card.remove(); await sb.from("sis_avisos").update({ lido: true }).eq("id", a.id); contarAvisos(); };
+  $("[data-ok]", card).onclick = lido;
+  $("[data-abrir]", card).onclick = () => { lido(); ir("contrato?id=" + a.contrato_id); };
+  box.appendChild(card);
+  bipe();
+  try { if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("MM Crédito · " + titulo, { body: resto.join(" ") }); } catch (e) {}
+}
+function iniciarAvisos() {
+  contarAvisos();
+  try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch (e) {}
+  sb.channel("avisos-" + S.eu.id)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "sis_avisos", filter: `usuario_id=eq.${S.eu.id}` }, (m) => { popupAviso(m.new); contarAvisos(); })
+    .subscribe();
+}
+async function abrirAvisos() {
+  const l = await q(sb.from("sis_avisos").select("*").eq("usuario_id", S.eu.id).order("criado_em", { ascending: false }).limit(60));
+  modal("Avisos dos seus contratos", l.map((a) => `<div class="ocorrencia" style="${a.lido ? "opacity:.6" : "background:#fff6dc"}"><a href="#/contrato?id=${a.contrato_id}" onclick="document.querySelector('.fundo-modal')?.remove()"><b>${esc(a.texto.split("\n")[0])}</b></a><br>${esc(a.texto.split("\n").slice(1).join("\n"))}<small>${esc(nomeDe("usuarios", a.autor_id))} · ${dtt(a.criado_em)}</small></div>`).join("") || '<div class="vazio">Nenhum aviso.</div>',
+    [{ texto: "Marcar todos como lidos", classe: "mostarda", acao: async () => { await q(sb.from("sis_avisos").update({ lido: true }).eq("usuario_id", S.eu.id).eq("lido", false)); contarAvisos(); } }], true);
+}
