@@ -55,9 +55,14 @@ Rotas["cfg-tabelas"] = {
   async render(el, p) {
     await carregarCache(true);
     const banco = p.banco || S.cache.bancos.find((b) => b.opera)?.id;
-    const tabs = S.cache.tabelas.filter((t) => String(t.banco_id) === String(banco));
+    const tabs = S.cache.tabelas.filter((t) => String(t.banco_id) === String(banco) && (!p.conv || String(t.convenio_id) === p.conv) && (!p.prod || t.produto === p.prod) && (!p.so || (p.so === "ativas") === t.ativo))
+      .sort((a, b) => nomeDe("convenios", a.convenio_id).localeCompare(nomeDe("convenios", b.convenio_id)) || a.produto.localeCompare(b.produto) || a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
     el.innerHTML = `
-      <div class="painel"><div class="corpo linha-filtros"><label>Banco<select class="campo" id="tbB">${opcoes(S.cache.bancos.filter((b) => b.opera), banco, null)}</select></label></div></div>
+      <div class="painel"><div class="corpo linha-filtros"><label>Banco<select class="campo" id="tbB">${opcoes(S.cache.bancos.filter((b) => b.opera), banco, null)}</select></label>
+        <label>Convênio<select class="campo" id="tbC">${opcoes(S.cache.convenios, p.conv, "Todos")}</select></label>
+        <label>Produto<select class="campo" id="tbP">${opcoesObj(PRODUTO, p.prod, "Todos")}</select></label>
+        <label>Mostrar<select class="campo" id="tbS">${opcoesObj({ ativas: "Só ativas (liberadas no simulador)", inativas: "Só inativas" }, p.so, "Todas")}</select></label>
+        <span class="muted">${tabs.length} tabela(s)</span></div></div>
       <div class="painel"><div class="cab">Tabelas de ${esc(nomeDe("bancos", banco))}</div>
         <table class="grade"><thead><tr><th>Tabela</th><th>Produto</th><th>Convênio</th><th>Ativa</th><th>Prazos · fator · comissão %</th><th></th></tr></thead><tbody>
         ${tabs.map((t) => { const pz = S.cache.prazos.filter((x) => x.tabela_id === t.id); return `<tr data-id="${t.id}">
@@ -72,7 +77,8 @@ Rotas["cfg-tabelas"] = {
         <p>Cole linhas do Excel no formato <b>BANCO ; TABELA ; PRODUTO ; CONVÊNIO ; PRAZO ; FATOR ; COMISSÃO %</b> (produto: CB, CC ou EMP; convênio vazio = todos). Tabelas e prazos existentes são atualizados.</p>
         <textarea class="campo" id="tbImp" style="min-height:120px" placeholder="NEO CRÉDITO;COMERCIAL | FLEX 1;CB;GOVERNO DE SÃO PAULO;96;0,0327471990;18"></textarea>
         <p><button class="btn mostarda" id="bImp">Importar</button></p></div></div>`;
-    $("#tbB").onchange = (e) => ir("cfg-tabelas?banco=" + e.target.value);
+    const filtrar = () => ir("cfg-tabelas?" + paramsStr({ banco: $("#tbB").value, conv: $("#tbC").value, prod: $("#tbP").value, so: $("#tbS").value }));
+    ["#tbB", "#tbC", "#tbP", "#tbS"].forEach((x) => ($(x).onchange = filtrar));
     $$("[data-delpz]", el).forEach((b) => (b.onclick = async () => { if (await confirmar("Excluir este prazo?")) { try { await q(sb.from("sis_tabela_prazos").delete().eq("id", b.dataset.delpz)); renderRota(); } catch (e) { erro(e); } } }));
     $$("[data-salvar]", el).forEach((b) => (b.onclick = async () => {
       const tr = b.closest("tr");
