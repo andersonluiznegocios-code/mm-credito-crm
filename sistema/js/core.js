@@ -1,0 +1,271 @@
+// =====================================================================
+// MM CRÉDITO — Sistema de Gestão · núcleo (login, menu, rotas, utilitários)
+// =====================================================================
+const sb = supabaseClient;
+const S = { eu: null, perms: {}, cache: {} };
+const Rotas = {};
+
+// ---------- utilitários ----------
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const brl = (v) => (v === null || v === undefined || v === "") ? "-" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rs = (v) => "R$ " + brl(v || 0);
+const num = (v) => { if (v === null || v === undefined) return 0; if (typeof v === "number") return v; const s = String(v).trim(); if (!s) return 0; const n = s.includes(",") ? Number(s.replace(/\./g, "").replace(",", ".")) : Number(s); return isNaN(n) ? 0 : n; };
+const dt = (v) => v ? new Date(v.length === 10 ? v + "T12:00:00" : v).toLocaleDateString("pt-BR") : "-";
+const dtt = (v) => v ? new Date(v).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "-";
+const soDig = (v) => String(v || "").replace(/\D/g, "");
+const cpfFmt = (v) => { const d = soDig(v); return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : (v || "-"); };
+const $ = (sel, el = document) => el.querySelector(sel);
+const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+const pode = (chave) => S.eu?.perfil === "master" || !!S.perms[chave];
+const diasDesde = (v) => Math.floor((Date.now() - new Date(v).getTime()) / 86400000);
+function diasUteisDesde(v) { let d = new Date(v), n = 0; const hoje = new Date(); d.setHours(0, 0, 0, 0); while (d < hoje) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w && w !== 6 && d <= hoje) n++; } return n; }
+const SITUACAO = { iniciado: "Iniciado", em_averbacao: "Em averbação", averbado: "Averbado", cancelado: "Cancelado" };
+const PRODUTO = { cartao_credito: "Cartão de crédito", cartao_beneficio: "Cartão benefício", emprestimo: "Empréstimo consignável" };
+const PENDENCIAS = { senha_incorreta: ["Senha incorreta", "#c62828"], boleto_vencido: ["Boleto vencido", "#ef6c00"], documento_pendente: ["Documento pendente", "#6a1b9a"] };
+const PERFIS = { master: "Master", gerente: "Gerente", supervisor: "Supervisor", backoffice: "Backoffice / Análise", operador: "Operador" };
+
+function toast(msg, tipo = "") {
+  const t = document.createElement("div");
+  t.className = "toast " + tipo; t.textContent = msg;
+  $("#toasts").appendChild(t);
+  setTimeout(() => t.remove(), tipo === "erro" ? 7000 : 3500);
+}
+function erro(e) { console.error(e); toast(e?.message || String(e), "erro"); }
+
+// modal genérico: retorna { el, fechar }
+function modal(titulo, corpoHTML, botoes = [], largo = false) {
+  const f = document.createElement("div");
+  f.className = "fundo-modal";
+  f.innerHTML = `<div class="modal ${largo ? "largo" : ""}"><div class="cab"><span>${esc(titulo)}</span><button type="button" data-x>✕</button></div>
+    <div class="corpo">${corpoHTML}</div><div class="pe"></div></div>`;
+  const fechar = () => f.remove();
+  f.querySelector("[data-x]").onclick = fechar;
+  const pe = f.querySelector(".pe");
+  botoes.forEach((b) => {
+    const bt = document.createElement("button");
+    bt.className = "btn " + (b.classe || ""); bt.textContent = b.texto;
+    bt.onclick = async () => { bt.disabled = true; try { const r = await b.acao(f); if (r !== false) fechar(); } catch (e) { erro(e); } finally { bt.disabled = false; } };
+    pe.appendChild(bt);
+  });
+  if (!botoes.length) pe.remove();
+  document.body.appendChild(f);
+  return { el: f, fechar };
+}
+function confirmar(msg) {
+  return new Promise((res) => {
+    modal("Confirmar", `<p>${esc(msg)}</p>`, [
+      { texto: "Cancelar", classe: "claro", acao: () => res(false) },
+      { texto: "Confirmar", classe: "mostarda", acao: () => res(true) },
+    ]);
+  });
+}
+async function q(promessa) { const { data, error, count } = await promessa; if (error) throw error; return count !== undefined && count !== null && data === null ? count : data; }
+function opcoes(lista, sel, vazio = "Selecione…", campoNome = "nome") {
+  return (vazio !== null ? `<option value="">${esc(vazio)}</option>` : "") +
+    lista.map((i) => `<option value="${esc(i.id)}" ${String(i.id) === String(sel ?? "") ? "selected" : ""}>${esc(i[campoNome])}</option>`).join("");
+}
+function opcoesObj(obj, sel, vazio = "Selecione…") {
+  return (vazio !== null ? `<option value="">${esc(vazio)}</option>` : "") +
+    Object.entries(obj).map(([k, v]) => `<option value="${esc(k)}" ${k === sel ? "selected" : ""}>${esc(v)}</option>`).join("");
+}
+function baixarCSV(nome, linhas) {
+  const csv = linhas.map((l) => l.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+  a.download = nome; a.click();
+}
+function chipEsteira(e) { return e ? `<span class="chip" style="background:${esc(e.cor)}">${esc(e.nome)}</span>` : "-"; }
+
+// ---------- cadastros em cache ----------
+async function carregarCache(forcar = false) {
+  if (S.cache.ok && !forcar) return;
+  const [bancos, convenios, esteiras, tabulacoes, tipos, motivos, usuarios, tabelas, prazos] = await Promise.all([
+    q(sb.from("sis_bancos").select("*").order("nome")),
+    q(sb.from("sis_convenios").select("*").order("nome")),
+    q(sb.from("sis_esteiras").select("*").order("ordem")),
+    q(sb.from("sis_tabulacoes").select("*").order("ordem")),
+    q(sb.from("sis_tipos_contrato").select("*").order("nome")),
+    q(sb.from("sis_motivos_cancelamento").select("*").order("nome")),
+    q(sb.from("sis_usuarios").select("*").order("nome")),
+    q(sb.from("sis_tabelas").select("*").order("nome")),
+    q(sb.from("sis_tabela_prazos").select("*").order("prazo")),
+  ]);
+  Object.assign(S.cache, { bancos, convenios, esteiras, tabulacoes, tipos, motivos, usuarios, tabelas, prazos, ok: true });
+}
+const achar = (lista, id) => (S.cache[lista] || []).find((x) => String(x.id) === String(id));
+const nomeDe = (lista, id) => achar(lista, id)?.nome || "-";
+
+// ---------- menu ----------
+const MENU = [
+  { id: "inicio", ic: "🏠", nome: "Início", rota: "inicio" },
+  { id: "camp", ic: "🎯", nome: "Campanhas / Funil de Vendas", grupos: [
+    { nome: "Operação", itens: [["meus-clientes", "Meus Clientes / Sorteio"], ["campanhas", "Campanhas / Funil de Venda", "campanha_gerenciar"]] },
+    { nome: "Relatórios", itens: [["rel-campanhas", "Campanhas por Situação", "campanha_gerenciar"], ["agenda", "Agendamentos"]] },
+  ] },
+  { id: "consig", ic: "💲", nome: "Crédito Consignado", grupos: [
+    { nome: "BackOffice", itens: [["esteiras", "Esteiras"], ["contratos", "Contratos"], ["operacoes", "Operações"], ["digitacao", "Digitação de Propostas"]] },
+    { nome: "Produção", itens: [["contratos?meus=1", "Meus Contratos"], ["operacoes?minhas=1", "Minhas Operações"], ["pendencias", "Pendências"]] },
+    { nome: "Relatórios", itens: [["rel-producao", "Produção (gráficos)", "relatorios"], ["rel-cruzado", "Esteiras x Bancos / Convênios / Vendedores", "relatorios"], ["rel-premios", "Prêmios por Operador", "relatorios"]] },
+  ] },
+  { id: "crm", ic: "👥", nome: "CRM", grupos: [
+    { nome: "Atendimento e Contatos", itens: [["atendimento", "Iniciar / Registrar Atendimento"], ["agenda", "Agenda"]] },
+    { nome: "Relatórios", itens: [["contatos", "Contatos Realizados", "relatorios"]] },
+  ] },
+  { id: "cfg", ic: "⚙️", nome: "Configurações", grupos: [
+    { nome: "Pessoas e Acesso", itens: [["cfg-usuarios", "Usuários", "usuarios"], ["cfg-permissoes", "Permissões por Perfil", "master"]] },
+    { nome: "Crédito", itens: [["cfg-bancos", "Bancos", "config"], ["cfg-convenios", "Convênios", "config"], ["cfg-tabelas", "Tabelas, Prazos e Fatores", "config"], ["cfg-tipos", "Tipos de Contrato", "config"], ["cfg-rotinas", "Rotinas de Crédito", "rotinas_editar"]] },
+    { nome: "Esteiras e Funil", itens: [["cfg-esteiras", "Esteiras", "config"], ["cfg-tabulacoes", "Tabulações", "config"], ["cfg-motivos", "Motivos de Cancelamento", "config"], ["cfg-checklist", "Checklist de Documentos", "config"]] },
+    { nome: "Equipe", itens: [["cfg-premios", "Regras de Prêmio", "config"]] },
+  ] },
+];
+
+function podeItem(perm) { return !perm || (perm === "master" ? S.eu.perfil === "master" : pode(perm)); }
+
+function montarLayout() {
+  $("#raiz").innerHTML = `
+  <div class="topo">
+    <div class="marca" onclick="ir('inicio')"><img src="../logo.png" alt=""> MM CRÉDITO</div>
+    <div class="acoes-topo"><button type="button" onclick="abrirRotinas()">📘 Rotinas de Crédito</button></div>
+    <div class="busca"><input id="buscaCpf" placeholder="Buscar CPF ou nº contrato" onkeydown="if(event.key==='Enter')buscaGlobal(this.value)"></div>
+    <div class="usuario">Usuário: <b>${esc(S.eu.nome)}</b> · ${esc(PERFIS[S.eu.perfil])}</div>
+    <div class="acoes-topo"><button type="button" onclick="sair()">Sair</button></div>
+  </div>
+  <div class="lateral" id="lateral">
+    <div class="modulo" onclick="alternarLateral()"><span class="ic">☰</span><span>Menu principal</span></div>
+    ${MENU.map((m) => `<div class="modulo" data-mod="${m.id}" onclick="abrirModulo('${m.id}')" title="${esc(m.nome)}"><span class="ic">${m.ic}</span><span>${esc(m.nome)}</span></div>`).join("")}
+  </div>
+  <div class="submenu" id="submenu"></div>
+  <div class="conteudo" id="conteudo"></div>
+  <div class="rodape">MM Crédito Consignado · Sistema de Gestão</div>`;
+  document.addEventListener("click", (e) => {
+    const sm = $("#submenu");
+    if (sm.classList.contains("visivel") && !sm.contains(e.target) && !$("#lateral").contains(e.target)) sm.classList.remove("visivel");
+  });
+}
+function alternarLateral() { $("#lateral").classList.toggle("aberta"); }
+function abrirModulo(id) {
+  const m = MENU.find((x) => x.id === id);
+  const sm = $("#submenu");
+  if (m.rota) { sm.classList.remove("visivel"); ir(m.rota); return; }
+  if (sm.classList.contains("visivel") && sm.dataset.mod === id) { sm.classList.remove("visivel"); return; }
+  sm.dataset.mod = id;
+  sm.innerHTML = `<h2>${m.ic} ${esc(m.nome)}</h2>` + m.grupos.map((g) => {
+    const itens = g.itens.filter((i) => podeItem(i[2]));
+    if (!itens.length) return "";
+    return `<h4>${esc(g.nome)}</h4>` + itens.map((i) => `<a href="#/${i[0]}" onclick="document.getElementById('submenu').classList.remove('visivel')">${esc(i[1])}</a>`).join("");
+  }).join("");
+  sm.classList.add("visivel");
+}
+
+// ---------- rotas ----------
+function ir(rota) { location.hash = "#/" + rota; }
+function lerRota() {
+  const h = location.hash.replace(/^#\/?/, "") || "inicio";
+  const [nome, qs] = h.split("?");
+  return { nome, params: Object.fromEntries(new URLSearchParams(qs || "")) };
+}
+async function renderRota() {
+  const { nome, params } = lerRota();
+  const r = Rotas[nome] || Rotas.inicio;
+  const c = $("#conteudo");
+  $$(".lateral .modulo").forEach((m) => m.classList.toggle("ativo", m.dataset.mod === r.modulo));
+  if (r.perm && !podeItem(r.perm)) {
+    c.innerHTML = `<div class="acesso-negado"><h2>⛔ Acesso negado</h2><p>${esc(S.eu.nome)}, seu perfil não tem permissão para esta tela.<br>Fale com o administrador (perfil Master) para liberar.</p></div>`;
+    return;
+  }
+  c.innerHTML = `<div class="trilha"><span>${esc(r.trilha || r.titulo)}</span><span>${esc(r.titulo)}</span></div><div id="tela"><div class="carregando">Carregando…</div></div>`;
+  try { await r.render($("#tela"), params); } catch (e) { erro(e); $("#tela").innerHTML = `<div class="vazio">Não foi possível carregar: ${esc(e.message)}</div>`; }
+}
+window.addEventListener("hashchange", () => S.eu && renderRota());
+
+// ---------- login ----------
+function telaLogin(msg = "") {
+  $("#raiz").innerHTML = `
+  <div class="login"><form class="login-box" id="fLogin">
+    <img src="../logo.png" alt="MM Crédito">
+    <h1>MM CRÉDITO</h1><p class="sub">SISTEMA DE GESTÃO DE CONSIGNADO</p>
+    <label>E-mail</label><input type="email" id="lEmail" required autocomplete="username">
+    <label>Senha</label><input type="password" id="lSenha" required autocomplete="current-password">
+    <button class="btn mostarda" type="submit">Entrar →</button>
+    <div class="login-erro" id="lErro">${esc(msg)}</div>
+  </form></div>`;
+  $("#fLogin").onsubmit = async (e) => {
+    e.preventDefault();
+    $("#lErro").textContent = "Entrando…";
+    const { error } = await sb.auth.signInWithPassword({ email: $("#lEmail").value.trim(), password: $("#lSenha").value });
+    if (error) { $("#lErro").textContent = "E-mail ou senha inválidos."; return; }
+    iniciar();
+  };
+}
+async function sair() { await sb.auth.signOut(); S.eu = null; location.hash = ""; telaLogin(); }
+
+async function iniciar() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return telaLogin();
+  const { data: eu } = await sb.from("sis_usuarios").select("*").eq("id", session.user.id).maybeSingle();
+  if (!eu || !eu.ativo) { await sb.auth.signOut(); return telaLogin("Seu usuário não está liberado no sistema. Fale com o administrador."); }
+  S.eu = eu;
+  const perms = await q(sb.from("sis_permissoes").select("chave, permitido").eq("perfil", eu.perfil));
+  S.perms = Object.fromEntries(perms.map((p) => [p.chave, p.permitido]));
+  await carregarCache();
+  montarLayout();
+  renderRota();
+}
+
+// ---------- busca global e rotinas ----------
+async function buscaGlobal(v) {
+  const d = soDig(v);
+  if (!d) return;
+  if (d.length < 11) { ir("contrato?id=" + d); return; }
+  ir("cliente?cpf=" + d);
+}
+async function abrirRotinas() {
+  const rot = await q(sb.from("sis_rotinas").select("*"));
+  const html = S.cache.convenios.filter((c) => c.ativo).map((c) => {
+    const bancos = S.cache.bancos.filter((b) => b.opera && b.ativo);
+    return `<div class="painel"><div class="cab">${esc(c.nome)}</div><div class="corpo">` + bancos.map((b) => {
+      const r = rot.find((x) => x.convenio_id === c.id && x.banco_id === b.id);
+      return `<details style="margin:4px 0"><summary><b>${esc(b.nome)}</b> ${r?.texto ? "" : '<span class="muted">(sem rotina cadastrada)</span>'}</summary>
+        <div style="white-space:pre-wrap;padding:8px;background:var(--creme);border-radius:6px;margin-top:4px">${esc(r?.texto || "Rotina/norma de crédito ainda não cadastrada.")}</div></details>`;
+    }).join("") + `</div></div>`;
+  }).join("");
+  modal("Rotinas de Crédito", html || '<div class="vazio">Nenhum convênio cadastrado.</div>', [], true);
+}
+
+// ---------- tela inicial ----------
+Rotas.inicio = {
+  titulo: "Início", trilha: "Início",
+  async render(el) {
+    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    const mesIni = new Date(hoje.getFullYear(), hoje.getMonth(), 1).toISOString();
+    let qc = sb.from("sis_contratos").select("id, total, situacao, esteira_id, criado_em, devolvido, pendencias, vendedor_id").gte("criado_em", mesIni);
+    const contratos = await q(qc);
+    const ativos = contratos.filter((c) => c.situacao !== "cancelado");
+    const prodMes = ativos.reduce((s, c) => s + Number(c.total), 0);
+    const hojeC = ativos.filter((c) => new Date(c.criado_em) >= hoje);
+    const averb = contratos.filter((c) => c.situacao === "averbado");
+    const devolvidos = await q(sb.from("sis_contratos").select("id", { count: "exact", head: true }).eq("devolvido", true));
+    const agenda = await q(sb.from("sis_campanha_clientes").select("id", { count: "exact", head: true }).eq("operador_id", S.eu.id).eq("encerrado", false).not("proxima_tentativa", "is", null).lte("proxima_tentativa", new Date().toISOString()));
+    const porEsteira = {};
+    ativos.forEach((c) => { porEsteira[c.esteira_id] = (porEsteira[c.esteira_id] || 0) + 1; });
+    el.innerHTML = `
+      <h1 style="font-size:34px;color:var(--marinho)">Olá, ${esc(S.eu.nome.split(" ")[0])} 👋</h1>
+      <p class="muted" style="margin-top:0">${hoje.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })} · ${pode("contratos_ver_todos") ? "Visão da operação" : "Sua produção"}</p>
+      <div class="grid4" style="margin-bottom:16px">
+        <div class="kpi"><div class="rot">Produção do mês</div><div class="val">${rs(prodMes)}</div></div>
+        <div class="kpi mostarda"><div class="rot">Contratos hoje</div><div class="val">${hojeC.length} · ${rs(hojeC.reduce((s, c) => s + Number(c.total), 0))}</div></div>
+        <div class="kpi verde"><div class="rot">Averbados no mês</div><div class="val">${averb.length}</div></div>
+        <div class="kpi vermelho"><div class="rot">Devolvidos p/ ajuste</div><div class="val">${devolvidos}</div></div>
+      </div>
+      <div class="grid2">
+        <div class="painel"><div class="cab">Contratos do mês por esteira</div><div class="corpo">
+          ${S.cache.esteiras.filter((e) => porEsteira[e.id]).map((e) => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dotted var(--linha)">${chipEsteira(e)}<b>${porEsteira[e.id]}</b></div>`).join("") || '<div class="vazio">Nenhum contrato neste mês.</div>'}
+          <p style="text-align:center"><a href="#/esteiras">Abrir esteiras →</a></p></div></div>
+        <div class="painel"><div class="cab mostarda">Atalhos</div><div class="corpo" style="display:flex;flex-direction:column;gap:8px">
+          <button class="btn mostarda btn-sorteio" onclick="ir('meus-clientes')">🍀 Sortear cliente</button>
+          <button class="btn" onclick="ir('atendimento')">📞 Iniciar atendimento</button>
+          <button class="btn marinho" onclick="ir('agenda')">⏰ Retornos agendados para agora: ${agenda}</button>
+        </div></div>
+      </div>`;
+  },
+};
