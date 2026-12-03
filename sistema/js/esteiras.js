@@ -6,7 +6,7 @@ const SEL_CONTRATO = "*, sis_clientes(nome, cpf), sis_contrato_dividas(banco_cre
 function colunasContrato(c, comSel = true) {
   const est = achar("esteiras", c.esteira_id);
   const dias = diasDesde(c.esteira_desde), uteis = diasUteisDesde(c.esteira_desde);
-  const horas = Math.floor((Date.now() - new Date(c.esteira_desde)) / 3600000) % 24;
+  const horas = Math.max(0, Math.floor((Date.now() - new Date(c.esteira_desde)) / 3600000)) % 24;
   return `${comSel ? `<td><input type="checkbox" class="selc" value="${c.id}" onclick="event.stopPropagation()"></td>` : ""}
     <td><a href="#/contrato?id=${c.id}"><b>${c.id}</b></a></td><td>${esc(c.codigo_provisorio || "")}</td>
     <td>${c.operacao_id ? `<a href="#/operacao?id=${c.operacao_id}" onclick="event.stopPropagation()">${c.operacao_id}</a>` : "-"}</td>

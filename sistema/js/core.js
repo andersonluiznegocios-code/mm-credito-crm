@@ -17,7 +17,7 @@ const cpfFmt = (v) => { const d = soDig(v); return d.length === 11 ? `${d.slice(
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const pode = (chave) => S.eu?.perfil === "master" || !!S.perms[chave];
-const diasDesde = (v) => Math.floor((Date.now() - new Date(v).getTime()) / 86400000);
+const diasDesde = (v) => Math.max(0, Math.floor((Date.now() - new Date(v).getTime()) / 86400000));
 function diasUteisDesde(v) { let d = new Date(v), n = 0; const hoje = new Date(); d.setHours(0, 0, 0, 0); while (d < hoje) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w && w !== 6 && d <= hoje) n++; } return n; }
 const SITUACAO = { iniciado: "Iniciado", em_averbacao: "Em averbação", averbado: "Averbado", cancelado: "Cancelado" };
 const PRODUTO = { cartao_credito: "Cartão de crédito", cartao_beneficio: "Cartão benefício", emprestimo: "Empréstimo consignável" };
