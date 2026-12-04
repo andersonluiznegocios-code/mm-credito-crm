@@ -1,0 +1,6 @@
+-- Robô CredBase → Sistema MM (aplicado no Supabase em 04/12/2026, migrations "credbase_sync" e "credbase_cron")
+-- Tabelas: sis_credbase_contratos (espelho do CredBase + vínculo com sis_contratos), sis_credbase_execucoes (log),
+--          sis_robo_segredo (chave do agendamento, sem acesso para usuários)
+-- Funções: sis_credbase_aplicar(jsonb, text), sis_credbase_mover(bigint, text), sis_credbase_erro(text, text),
+--          sis_credbase_vincular(text, bigint)
+-- Agendamento: pg_cron "sync-credbase" '*/15 11-23 * * 1-6' (08h–20h Brasília) chamando a Edge Function sync-credbase
