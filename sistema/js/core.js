@@ -364,7 +364,7 @@ function editarMeuPerfil() {
         let url = S.eu.foto_url || "";
         if (novaFoto) {
           const caminho = `${S.eu.id}/foto-${Date.now()}.jpg`;
-          const { error } = await sb.storage.from("sis-fotos").upload(caminho, novaFoto, { contentType: "image/jpeg", upsert: true });
+          const { error } = await sb.storage.from("sis-fotos").upload(caminho, novaFoto, { contentType: "image/jpeg" });
           if (error) throw error;
           url = sb.storage.from("sis-fotos").getPublicUrl(caminho).data.publicUrl;
         }
