@@ -17,7 +17,7 @@ function crudSimples({ tabela, titulo, campos, ordem = "nome", rota }) {
       const novo = Object.fromEntries(campos.map((c) => [c.k, c.padrao ?? (c.tipo === "bool" ? true : "")]));
       el.innerHTML = `<div class="painel centro" style="max-width:1000px"><div class="cab">${esc(titulo)}</div>
         <table class="grade"><thead><tr>${campos.map((c) => `<th>${esc(c.n)}</th>`).join("")}<th></th></tr></thead><tbody>
-        ${linhas.map((l) => `<tr data-id="${l.id}">${campos.map((c) => `<td>${inp(c, l[c.k])}</td>`).join("")}<td style="white-space:nowrap"><button class="btn peq" data-salvar>Salvar</button> <button class="btn claro peq" data-senha title="Definir uma senha nova">🔑 Trocar senha</button></td></tr>`).join("")}
+        ${linhas.map((l) => `<tr data-id="${l.id}">${campos.map((c) => `<td>${inp(c, l[c.k])}</td>`).join("")}<td style="white-space:nowrap"><button class="btn peq" data-salvar>Salvar</button> <button class="btn claro peq" data-senha title="Definir uma senha nova">🔑 Trocar senha</button>${u.id !== S.eu.id && (u.perfil !== "master" || S.eu.perfil === "master") ? ` <button class="btn peq" data-excluir style="background:var(--perigo)" title="Excluir usuário">🗑 Excluir</button>` : ""}</td></tr>`).join("")}
         <tr data-id="novo" style="background:var(--creme)">${campos.map((c) => `<td>${inp(c, novo[c.k])}</td>`).join("")}<td><button class="btn mostarda peq" data-salvar>+ Incluir</button></td></tr>
         </tbody></table></div>`;
       $$("[data-salvar]", el).forEach((b) => (b.onclick = async () => {
@@ -128,7 +128,7 @@ Rotas["cfg-usuarios"] = {
       ${us.map((u) => `<tr data-id="${u.id}"><td><input class="campo" data-k="nome" value="${esc(u.nome)}"></td><td>${esc(u.email || "")}</td>
         <td><select class="campo" data-k="perfil" ${u.perfil === "master" && S.eu.perfil !== "master" ? "disabled" : ""}>${opcoesObj(u.perfil === "master" ? PERFIS : perfisPermitidos, u.perfil, null)}</select></td>
         <td><input class="campo" data-k="equipe" value="${esc(u.equipe || "")}"></td><td><input type="checkbox" data-k="ativo" ${u.ativo ? "checked" : ""} ${u.id === S.eu.id ? "disabled" : ""}></td>
-        <td style="white-space:nowrap"><button class="btn peq" data-salvar>Salvar</button> <button class="btn claro peq" data-senha title="Definir uma senha nova">🔑 Trocar senha</button></td></tr>`).join("")}
+        <td style="white-space:nowrap"><button class="btn peq" data-salvar>Salvar</button> <button class="btn claro peq" data-senha title="Definir uma senha nova">🔑 Trocar senha</button>${u.id !== S.eu.id && (u.perfil !== "master" || S.eu.perfil === "master") ? ` <button class="btn peq" data-excluir style="background:var(--perigo)" title="Excluir usuário">🗑 Excluir</button>` : ""}</td></tr>`).join("")}
       </tbody></table></div>
       <div class="painel centro" style="max-width:640px"><div class="cab mostarda">Criar acesso</div><div class="corpo"><table class="form">
         <tr><th>Nome</th><td><input class="campo" id="uNome" style="width:100%"></td></tr><tr><th>E-mail</th><td><input class="campo" id="uEmail" type="email" style="width:100%"></td></tr>
@@ -139,6 +139,11 @@ Rotas["cfg-usuarios"] = {
     $$("[data-salvar]", el).forEach((b) => (b.onclick = async () => {
       const tr = b.closest("tr");
       try { await q(sb.from("sis_usuarios").update({ nome: $('[data-k="nome"]', tr).value.trim(), perfil: $('[data-k="perfil"]', tr).value, equipe: $('[data-k="equipe"]', tr).value.trim() || null, ativo: $('[data-k="ativo"]', tr).checked }).eq("id", tr.dataset.id)); toast("Usuário salvo.", "ok"); await carregarCache(true); } catch (e) { erro(e); }
+    }));
+    $$("[data-excluir]", el).forEach((b) => (b.onclick = async () => {
+      const tr = b.closest("tr"), nome = $('[data-k="nome"]', tr).value.trim();
+      if (!(await confirmar(`Excluir o usuário ${nome}? O acesso dele é apagado e não dá pra desfazer. Se ele já tiver contratos, operações ou atendimentos, o sistema não exclui (aí use Inativar).`))) return;
+      try { await q(sb.rpc("sis_excluir_usuario", { p_usuario: tr.dataset.id })); toast(nome + " excluído.", "ok"); renderRota(); } catch (e) { erro(e); }
     }));
     $$("[data-senha]", el).forEach((b) => (b.onclick = () => {
       const tr = b.closest("tr"), nome = $('[data-k="nome"]', tr).value;
