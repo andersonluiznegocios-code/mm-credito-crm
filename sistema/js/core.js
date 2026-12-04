@@ -128,7 +128,7 @@ function montarLayout() {
     <div class="acoes-topo"><button type="button" onclick="abrirRotinas()">📘 Rotinas de Crédito</button></div>
     <div class="busca"><input id="buscaCpf" placeholder="Buscar CPF ou nº contrato" onkeydown="if(event.key==='Enter')buscaGlobal(this.value)"></div>
     <div class="sino" id="sino" onclick="abrirAvisos()" title="Avisos dos seus contratos">🔔<span id="sinoN"></span></div>
-    <div class="usuario">Usuário: <b>${esc(S.eu.nome)}</b> · ${esc(PERFIS[S.eu.perfil])}</div>
+    <div class="usuario" onclick="editarMeuPerfil()" style="cursor:pointer" title="Minha foto e frase do ranking">Usuário: <b>${esc(S.eu.nome)}</b> · ${esc(PERFIS[S.eu.perfil])}</div>
     <div class="acoes-topo"><button type="button" onclick="sair()">Sair</button></div>
   </div>
   <div class="lateral" id="lateral">
@@ -261,18 +261,124 @@ Rotas.inicio = {
         <div class="kpi vermelho"><div class="rot">Devolvidos p/ ajuste</div><div class="val">${devolvidos}</div></div>
       </div>
       <div class="grid2">
-        <div class="painel"><div class="cab">Contratos do mês por esteira</div><div class="corpo">
-          ${S.cache.esteiras.filter((e) => porEsteira[e.id]).map((e) => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dotted var(--linha)">${chipEsteira(e)}<b>${porEsteira[e.id]}</b></div>`).join("") || '<div class="vazio">Nenhum contrato neste mês.</div>'}
-          <p style="text-align:center"><a href="#/esteiras">Abrir esteiras →</a></p></div></div>
-        <div class="painel"><div class="cab mostarda">Atalhos</div><div class="corpo" style="display:flex;flex-direction:column;gap:8px">
-          <button class="btn mostarda btn-sorteio" onclick="ir('meus-clientes')">🍀 Sortear cliente</button>
-          <button class="btn" onclick="ir('atendimento')">📞 Iniciar atendimento</button>
-          <button class="btn marinho" onclick="ir('agenda')">⏰ Retornos agendados para agora: ${agenda}</button>
-        </div></div>
+        <div>
+          <div class="painel"><div class="cab">Contratos do mês por esteira</div><div class="corpo">
+            ${S.cache.esteiras.filter((e) => porEsteira[e.id]).map((e) => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dotted var(--linha)">${chipEsteira(e)}<b>${porEsteira[e.id]}</b></div>`).join("") || '<div class="vazio">Nenhum contrato neste mês.</div>'}
+            <p style="text-align:center"><a href="#/esteiras">Abrir esteiras →</a></p></div></div>
+          <div class="painel"><div class="cab mostarda">Atalhos</div><div class="corpo" style="display:flex;flex-direction:column;gap:8px">
+            <button class="btn mostarda btn-sorteio" onclick="ir('meus-clientes')">🍀 Sortear cliente</button>
+            <button class="btn" onclick="ir('atendimento')">📞 Iniciar atendimento</button>
+            <button class="btn marinho" onclick="ir('agenda')">⏰ Retornos agendados para agora: ${agenda}</button>
+          </div></div>
+        </div>
+        <div class="painel ranking"><div class="cab mostarda">🏆 Ranking de vendas do dia</div>
+          <div class="corpo"><div id="rankingLista"><div class="carregando">Carregando…</div></div>
+          <p class="rk-rodape"><a href="javascript:void 0" onclick="editarMeuPerfil()">✏️ Minha foto e frase do ranking</a> <span class="muted">· atualiza sozinho a cada 30s</span></p></div></div>
       </div>
       <div class="painel"><div class="cab cobalto">Minhas últimas operações</div>${tabelaOperacoes(minhasOps)}<p style="text-align:center"><a href="#/operacoes?minhas=1">Ver todas →</a></p></div>`;
+    iniciarRanking();
   },
 };
+
+// ---------- ranking de vendas do dia ----------
+const RK = { timer: null, posicoes: null };
+const iniciais = (n) => String(n || "?").split(" ").filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
+function fotoHTML(u, cls = "rk-foto") {
+  return u.foto_url ? `<img class="${cls}" src="${esc(u.foto_url)}" alt="">` : `<div class="${cls} rk-sem">${esc(iniciais(u.nome))}</div>`;
+}
+async function carregarRanking() {
+  const box = $("#rankingLista");
+  if (!box) { clearInterval(RK.timer); RK.timer = null; return; }
+  const lista = await q(sb.rpc("sis_ranking_dia"));
+  const medalha = ["🥇", "🥈", "🥉"];
+  box.innerHTML = lista.length ? lista.map((u, i) => `
+    <div class="rk-linha ${i === 0 ? "lider" : ""} ${u.usuario_id === S.eu.id ? "eu" : ""}">
+      <div class="rk-pos">${medalha[i] || (i + 1) + "º"}</div>
+      ${fotoHTML(u)}
+      <div class="rk-info"><div class="rk-nome">${esc(u.nome)}</div>
+        <div class="rk-sub">${u.esteira_nome ? chipEsteira({ nome: u.esteira_nome, cor: u.esteira_cor }) : ""} <span class="muted">${u.qtd} contrato${u.qtd > 1 ? "s" : ""}</span></div>
+        ${i === 0 && u.frase ? `<div class="rk-frase">“${esc(u.frase)}”</div>` : ""}</div>
+      <div class="rk-valor">${rs(u.producao)}</div>
+    </div>`).join("")
+    : '<div class="vazio">Ninguém subiu venda hoje ainda.<br>A primeira venda do dia assume a liderança! 🚀</div>';
+  // quem subiu de posição desde a última leitura
+  const novas = Object.fromEntries(lista.map((u, i) => [u.usuario_id, i]));
+  if (RK.posicoes) {
+    lista.forEach((u, i) => {
+      const antes = RK.posicoes[u.usuario_id];
+      if (antes === undefined || i < antes) celebrarSubida(u, i);
+    });
+  }
+  RK.posicoes = novas;
+}
+function celebrarSubida(u, pos) {
+  let box = $("#popAvisos");
+  if (!box) { box = document.createElement("div"); box.id = "popAvisos"; document.body.appendChild(box); }
+  const card = document.createElement("div");
+  card.className = "pop-aviso pop-ranking";
+  card.innerHTML = `${fotoHTML(u, "rk-foto grande")}
+    <div><div class="pa-t">🏆 ${esc(u.nome.split(" ")[0])} subiu para ${pos + 1}º lugar!</div>
+    ${u.frase ? `<div class="rk-frase">“${esc(u.frase)}”</div>` : ""}
+    <div class="muted">Produção hoje: <b>${rs(u.producao)}</b></div></div>
+    <button class="btn claro peq" data-ok>OK</button>`;
+  $("[data-ok]", card).onclick = () => card.remove();
+  box.appendChild(card);
+  setTimeout(() => card.remove(), 15000);
+  bipe();
+}
+function iniciarRanking() {
+  RK.posicoes = null;
+  clearInterval(RK.timer);
+  carregarRanking().catch(erro);
+  RK.timer = setInterval(() => carregarRanking().catch(console.error), 30000);
+}
+
+// ---------- meu perfil: foto e frase do ranking ----------
+function reduzirFoto(arq, lado = 320) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const m = Math.min(img.width, img.height);
+      const c = document.createElement("canvas"); c.width = c.height = lado;
+      c.getContext("2d").drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, lado, lado);
+      c.toBlob((b) => (b ? res(b) : rej(new Error("Não consegui ler a imagem"))), "image/jpeg", 0.85);
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = () => rej(new Error("Arquivo de imagem inválido"));
+    img.src = URL.createObjectURL(arq);
+  });
+}
+function editarMeuPerfil() {
+  let novaFoto = null;
+  const m = modal("Minha foto e frase do ranking", `
+    <div style="display:flex;gap:16px;align-items:center">
+      <div id="mpPrev">${fotoHTML(S.eu, "rk-foto gigante")}</div>
+      <div><label class="btn claro peq" style="cursor:pointer">📷 Escolher foto<input type="file" id="mpFoto" accept="image/*" hidden></label>
+      <p class="muted" style="margin:6px 0 0">A foto é cortada em quadrado automaticamente.</p></div>
+    </div>
+    <label style="display:block;margin-top:14px"><b>Frase quando você subir no ranking</b></label>
+    <input class="campo" id="mpFrase" maxlength="140" placeholder="Ex.: Hoje é dia de bater meta! 💰" value="${esc(S.eu.frase_ranking || "")}" style="width:100%">
+    <p class="muted" style="margin:4px 0 0">Aparece pra toda a equipe quando você sobe de posição, e embaixo do seu nome quando estiver em 1º.</p>`,
+    [{ texto: "Cancelar", classe: "claro", acao: () => {} },
+     { texto: "Salvar", classe: "mostarda", acao: async () => {
+        let url = S.eu.foto_url || "";
+        if (novaFoto) {
+          const caminho = `${S.eu.id}/foto-${Date.now()}.jpg`;
+          const { error } = await sb.storage.from("sis-fotos").upload(caminho, novaFoto, { contentType: "image/jpeg", upsert: true });
+          if (error) throw error;
+          url = sb.storage.from("sis-fotos").getPublicUrl(caminho).data.publicUrl;
+        }
+        const frase = $("#mpFrase").value.trim();
+        await q(sb.rpc("sis_salvar_meu_perfil", { p_foto_url: url, p_frase: frase }));
+        S.eu.foto_url = url; S.eu.frase_ranking = frase;
+        toast("Foto e frase salvas!", "ok");
+        if ($("#rankingLista")) carregarRanking().catch(erro);
+      } }]);
+  $("#mpFoto", m.el).onchange = async (e) => {
+    const arq = e.target.files[0]; if (!arq) return;
+    try { novaFoto = await reduzirFoto(arq); $("#mpPrev", m.el).innerHTML = `<img class="rk-foto gigante" src="${URL.createObjectURL(novaFoto)}" alt="">`; } catch (er) { erro(er); }
+  };
+}
 
 // ---------- seleção múltipla com busca ("Selecione ...") ----------
 function multiSel(id, lista, selecionados = []) {

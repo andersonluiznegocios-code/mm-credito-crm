@@ -281,3 +281,24 @@ table.grade tr.cancelado td:last-child, table.grade tr.cancelado td:first-child 
 .pop-aviso .pa-c { white-space: pre-wrap; margin-bottom: 6px; }
 .pop-aviso .pa-r { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 @keyframes entra { from { transform: translateY(20px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ranking de vendas do dia */
+.ranking .corpo { padding: 8px; }
+.rk-linha { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-bottom: 1px dotted var(--linha); }
+.rk-linha.lider { background: linear-gradient(90deg, #fff3c4, #fff); border-left: 4px solid var(--mostarda); }
+.rk-linha.eu .rk-nome::after { content: " (você)"; color: var(--cobalto); font-weight: 400; font-size: 11px; }
+.rk-pos { width: 30px; text-align: center; font-size: 20px; font-family: "Bebas Neue"; color: var(--marinho); }
+.rk-foto { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 2px solid var(--mostarda); flex-shrink: 0; }
+.rk-foto.grande { width: 56px; height: 56px; }
+.rk-foto.gigante { width: 96px; height: 96px; }
+.rk-sem { display: flex; align-items: center; justify-content: center; background: var(--marinho); color: var(--mostarda); font-family: "Bebas Neue"; font-size: 18px; }
+.rk-foto.gigante.rk-sem { font-size: 36px; }
+.rk-info { flex: 1; min-width: 0; }
+.rk-nome { font-weight: 700; color: var(--marinho); }
+.rk-sub { margin-top: 2px; font-size: 11px; }
+.rk-frase { font-style: italic; color: #7a5a00; margin-top: 3px; }
+.rk-valor { font-family: "Bebas Neue"; font-size: 22px; color: var(--ok); white-space: nowrap; }
+.rk-linha.lider .rk-valor { font-size: 26px; }
+.rk-rodape { text-align: center; margin: 8px 0 0; font-size: 11px; }
+.pop-ranking { display: flex; gap: 10px; align-items: center; border-left-color: var(--ok); }
+.pop-ranking > div { flex: 1; }
