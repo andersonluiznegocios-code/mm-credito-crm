@@ -128,7 +128,7 @@ function montarLayout() {
     <div class="acoes-topo"><button type="button" onclick="abrirRotinas()">📘 Rotinas de Crédito</button></div>
     <div class="busca"><input id="buscaCpf" placeholder="Buscar CPF ou nº contrato" onkeydown="if(event.key==='Enter')buscaGlobal(this.value)"></div>
     <div class="sino" id="sino" onclick="abrirAvisos()" title="Avisos dos seus contratos">🔔<span id="sinoN"></span></div>
-    <div class="usuario" onclick="editarMeuPerfil()" style="cursor:pointer" title="Minha foto e frase do ranking">Usuário: <b>${esc(S.eu.nome)}</b> · ${esc(PERFIS[S.eu.perfil])}</div>
+    <div class="usuario" onclick="editarMeuPerfil()" style="cursor:pointer" title="Minha foto e frase do ranking"><span id="avatarTopo">${fotoHTML(S.eu, "rk-foto topo-img")}</span> Usuário: <b>${esc(S.eu.nome)}</b> · ${esc(PERFIS[S.eu.perfil])}</div>
     <div class="acoes-topo"><button type="button" onclick="sair()">Sair</button></div>
   </div>
   <div class="lateral" id="lateral">
@@ -252,8 +252,12 @@ Rotas.inicio = {
     const porEsteira = {};
     ativos.forEach((c) => { porEsteira[c.esteira_id] = (porEsteira[c.esteira_id] || 0) + 1; });
     el.innerHTML = `
-      <h1 style="font-size:34px;color:var(--marinho)">Olá, ${esc(S.eu.nome.split(" ")[0])} 👋</h1>
-      <p class="muted" style="margin-top:0">${hoje.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })} · ${pode("contratos_ver_todos") ? "Visão da operação" : "Sua produção"}</p>
+      <div class="ola">
+        <div class="ola-foto" onclick="editarMeuPerfil()" title="Trocar minha foto e frase">${fotoHTML(S.eu, "rk-foto ola-img")}<span>✏️</span></div>
+        <div><h1 style="font-size:34px;color:var(--marinho);margin:0">Olá, ${esc(S.eu.nome.split(" ")[0])} 👋</h1>
+        <p class="muted" style="margin:2px 0 0">${hoje.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })} · ${pode("contratos_ver_todos") ? "Visão da operação" : "Sua produção"}</p>
+        ${S.eu.frase_ranking ? `<div class="rk-frase">“${esc(S.eu.frase_ranking)}”</div>` : (S.eu.foto_url ? "" : '<a href="javascript:void 0" onclick="editarMeuPerfil()" style="font-size:12px">📷 Coloque sua foto e sua frase do ranking</a>')}</div>
+      </div>
       <div class="grid4" style="margin-bottom:16px">
         <div class="kpi"><div class="rot">Produção do mês</div><div class="val">${rs(prodMes)}</div></div>
         <div class="kpi mostarda"><div class="rot">Contratos hoje</div><div class="val">${hojeC.length} · ${rs(hojeC.reduce((s, c) => s + Number(c.total), 0))}</div></div>
@@ -372,6 +376,8 @@ function editarMeuPerfil() {
         await q(sb.rpc("sis_salvar_meu_perfil", { p_foto_url: url, p_frase: frase }));
         S.eu.foto_url = url; S.eu.frase_ranking = frase;
         toast("Foto e frase salvas!", "ok");
+        $("#avatarTopo") && ($("#avatarTopo").innerHTML = fotoHTML(S.eu, "rk-foto topo-img"));
+        if (lerRota().nome === "inicio" || !lerRota().nome) renderRota();
         if ($("#rankingLista")) carregarRanking().catch(erro);
       } }]);
   $("#mpFoto", m.el).onchange = async (e) => {

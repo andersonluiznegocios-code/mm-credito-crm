@@ -302,3 +302,9 @@ table.grade tr.cancelado td:last-child, table.grade tr.cancelado td:first-child 
 .rk-rodape { text-align: center; margin: 8px 0 0; font-size: 11px; }
 .pop-ranking { display: flex; gap: 10px; align-items: center; border-left-color: var(--ok); }
 .pop-ranking > div { flex: 1; }
+.ola { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.ola-foto { position: relative; cursor: pointer; }
+.ola-foto .ola-img { width: 72px; height: 72px; border-width: 3px; font-size: 28px; }
+.ola-foto span { position: absolute; right: -2px; bottom: -2px; background: #fff; border-radius: 50%; font-size: 12px; padding: 2px; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.usuario { display: flex; align-items: center; gap: 4px; }
+.topo-img { width: 24px; height: 24px; border-width: 1px; font-size: 11px; display: inline-flex; vertical-align: middle; }
