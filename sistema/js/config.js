@@ -135,7 +135,7 @@ Rotas["cfg-usuarios"] = {
         <tr><th>Senha inicial</th><td><input class="campo" id="uSenha" placeholder="mínimo 6 caracteres"></td></tr>
         <tr><th>Perfil</th><td><select class="campo" id="uPerfil">${opcoesObj(perfisPermitidos, "operador", null)}</select></td></tr><tr><th>Equipe</th><td><input class="campo" id="uEq"></td></tr></table>
         <p style="text-align:center"><button class="btn mostarda" id="bCriarU">Criar usuário</button></p>
-        <p class="muted">Se o e-mail já tiver acesso ao Supabase deste projeto, o sistema só libera o perfil.</p></div></div>`;
+        <p class="muted">O acesso já sai liberado, sem e-mail de confirmação. Se o e-mail já existir, o sistema atualiza a senha e libera o perfil.</p></div></div>`;
     $$("[data-salvar]", el).forEach((b) => (b.onclick = async () => {
       const tr = b.closest("tr");
       try { await q(sb.from("sis_usuarios").update({ nome: $('[data-k="nome"]', tr).value.trim(), perfil: $('[data-k="perfil"]', tr).value, equipe: $('[data-k="equipe"]', tr).value.trim() || null, ativo: $('[data-k="ativo"]', tr).checked }).eq("id", tr.dataset.id)); toast("Usuário salvo.", "ok"); await carregarCache(true); } catch (e) { erro(e); }
@@ -161,15 +161,11 @@ Rotas["cfg-usuarios"] = {
       const nome = $("#uNome").value.trim(), email = $("#uEmail").value.trim().toLowerCase(), senha = $("#uSenha").value;
       if (!nome || !email || senha.length < 6) return toast("Preencha nome, e-mail e senha (mín. 6).", "erro");
       try {
-        // cliente separado para não trocar a sessão de quem está logado
-        const aux = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: "sis-aux" } });
-        const { data, error } = await aux.auth.signUp({ email, password: senha, options: { data: { nome } } });
-        let id = data?.user?.id;
-        if (error && !/registered|exists/i.test(error.message)) throw error;
-        if (!id) id = await q(sb.rpc("sis_id_por_email", { p_email: email }));
-        if (!id) throw new Error("Não consegui localizar o usuário criado.");
-        await q(sb.from("sis_usuarios").upsert({ id, nome, email, perfil: $("#uPerfil").value, equipe: $("#uEq").value.trim() || null, ativo: true }));
-        toast("Usuário criado. Se o Supabase pedir confirmação de e-mail, a pessoa precisa clicar no link recebido.", "ok");
+        // cria pelo servidor, já confirmado: não manda e-mail nenhum
+        const { data, error } = await sb.functions.invoke("criar-usuario", { body: { nome, email, senha, perfil: $("#uPerfil").value, equipe: $("#uEq").value.trim() } });
+        if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch (x) {} throw new Error(m); }
+        if (data?.error) throw new Error(data.error);
+        toast(nome + " criado. Já pode entrar com o e-mail e a senha inicial.", "ok");
         renderRota();
       } catch (e) { erro(e); }
     };
