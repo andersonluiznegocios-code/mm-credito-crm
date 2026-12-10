@@ -332,3 +332,9 @@ input.campo.data-cb-txt, .data-cb-txt { width: 98px !important; min-width: 98px 
 body.com-busca .conteudo { margin-right: 520px; }
 body.com-busca.busca-larga .conteudo { margin-right: 820px; }
 #btBuscaTel.ativo { border-color: var(--mostarda); color: var(--mostarda); }
+
+/* início: 5 indicadores na mesma linha */
+.grid4.grid5 { grid-template-columns: repeat(5, 1fr); }
+@media (max-width: 1250px) and (min-width: 1001px) { .grid4.grid5 { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 1000px) { .grid4.grid5 { grid-template-columns: 1fr; } }
+.kpi.averb { border-left-color: #00838f; }
