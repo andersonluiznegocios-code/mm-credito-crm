@@ -403,6 +403,8 @@ Rotas.inicio = {
     const averb = await q(qa);
     // em averbação = carteira aberta na 11.AGUARDANDO AVERBAÇÃO (ou situação "em averbação"), de qualquer mês
     const emAverb = await q(sb.from("sis_contratos").select("id, total").neq("situacao", "cancelado").or("esteira_id.eq.11,situacao.eq.em_averbacao"));
+    // liberação de troco = contratos na 13.LIBERAÇÃO TROCO (valor = liberação, o troco do cliente)
+    const libTroco = await q(sb.from("sis_contratos").select("id, liberacao").neq("situacao", "cancelado").eq("esteira_id", 13));
     const devolvidos = await q(sb.from("sis_contratos").select("id", { count: "exact", head: true }).eq("devolvido", true));
     const agenda = await q(sb.from("sis_campanha_clientes").select("id", { count: "exact", head: true }).eq("operador_id", S.eu.id).eq("encerrado", false).not("proxima_tentativa", "is", null).lte("proxima_tentativa", new Date().toISOString()));
     const minhasOps = await q(sb.from("sis_operacoes").select("*, sis_clientes(nome, cpf)").or(`operador_id.eq.${S.eu.id},vendedor_id.eq.${S.eu.id}`).order("id", { ascending: false }).limit(8));
@@ -415,11 +417,12 @@ Rotas.inicio = {
         <p class="muted" style="margin:2px 0 0">${hoje.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })} · ${pode("contratos_ver_todos") ? "Visão da operação" : "Sua produção"}</p>
         ${S.eu.frase_ranking ? `<div class="rk-frase">“${esc(S.eu.frase_ranking)}”</div>` : (S.eu.foto_url ? "" : '<a href="javascript:void 0" onclick="editarMeuPerfil()" style="font-size:12px">📷 Coloque sua foto e sua frase do ranking</a>')}</div>
       </div>
-      <div class="grid4 grid5" style="margin-bottom:16px">
+      <div class="grid4 grid6" style="margin-bottom:16px">
         <div class="kpi"><div class="rot">Produção do mês</div><div class="val">${rs(prodMes)}</div></div>
         <div class="kpi mostarda"><div class="rot">Contratos hoje</div><div class="val">${hojeC.length} · ${rs(hojeC.reduce((s, c) => s + Number(c.total), 0))}</div></div>
         <div class="kpi verde" style="cursor:pointer" onclick="ir('contratos?sit=averbado&avde=${iniMesLocal}')" title="Ver os averbados do mês"><div class="rot">Averbados no mês</div><div class="val">${averb.length} · ${rs(averb.reduce((s, c) => s + Number(c.total), 0))}</div></div>
         <div class="kpi averb" style="cursor:pointer" onclick="ir('contratos?est=11')" title="Ver os contratos aguardando averbação"><div class="rot">Em averbação</div><div class="val">${emAverb.length} · ${rs(emAverb.reduce((s, c) => s + Number(c.total), 0))}</div></div>
+        <div class="kpi troco" style="cursor:pointer" onclick="ir('contratos?est=13')" title="Ver os contratos em liberação de troco"><div class="rot">Liberação troco</div><div class="val">${libTroco.length} · ${rs(libTroco.reduce((s, c) => s + Number(c.liberacao), 0))}</div></div>
         <div class="kpi vermelho"><div class="rot">Devolvidos p/ ajuste</div><div class="val">${devolvidos}</div></div>
       </div>
       <div class="grid2">

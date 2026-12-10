@@ -335,6 +335,10 @@ body.com-busca.busca-larga .conteudo { margin-right: 820px; }
 
 /* início: 5 indicadores na mesma linha */
 .grid4.grid5 { grid-template-columns: repeat(5, 1fr); }
+.grid4.grid6 { grid-template-columns: repeat(6, 1fr); }
+.kpi.troco { border-left-color: #6a1b9a; }
+@media (max-width: 1400px) and (min-width: 1001px) { .grid4.grid6 { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 1000px) { .grid4.grid6 { grid-template-columns: 1fr; } }
 @media (max-width: 1250px) and (min-width: 1001px) { .grid4.grid5 { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 1000px) { .grid4.grid5 { grid-template-columns: 1fr; } }
 .kpi.averb { border-left-color: #00838f; }
