@@ -12,3 +12,11 @@ Usar:
 2. O InfoQualy abre do lado direito. O CPF já vai copiado (e preenchido, se o campo de CPF aparecer). Faça a busca.
 3. Na tela de resultado, clique no botão amarelo "📲 Enviar para MM".
 4. Volte ao sistema da MM: aparece a lista de telefones. Marque os que quer e clique em "Salvar no cadastro".
+
+ESTEIRAS DO CREDBASE (versão 1.1)
+- Com o CredBase aberto e logado no Chrome, a cada 15 minutos (seg a sáb, 8h às 20h) a extensão lê a listagem
+  de contratos da filial MM e atualiza as esteiras no sistema da MM.
+- Precisa estar aberto também o sistema da MM (logado com usuário que pode mover esteira). Se ele estiver fechado,
+  a atualização fica guardada e é entregue quando você abrir o sistema.
+- Não faz login no CredBase: usa a sessão que você já abriu, então não derruba você.
+- Atualizar a extensão: troque os arquivos da pasta extensao-mm pelos novos e clique em "Atualizar" (↻) no cartão da extensão em chrome://extensions.

@@ -1,27 +1,54 @@
 {
   "manifest_version": 3,
   "name": "MM Crédito – Busca de Telefone",
-  "version": "1.0.0",
-  "description": "Envia os telefones encontrados no InfoQualy direto para o cadastro do cliente no sistema da MM Crédito.",
-  "icons": { "48": "icon.png", "128": "icon.png" },
-  "permissions": ["storage"],
+  "version": "1.1.0",
+  "description": "Envia os telefones do InfoQualy para o cadastro do cliente e mantém as esteiras do sistema da MM iguais às do CredBase.",
+  "icons": {
+    "48": "icon.png",
+    "128": "icon.png"
+  },
+  "permissions": [
+    "storage",
+    "alarms"
+  ],
   "host_permissions": [
     "https://paineljob.com.br/*",
     "https://www.paineljob.com.br/*",
-    "https://andersonluiznegocios-code.github.io/mm-credito-crm/*"
+    "https://andersonluiznegocios-code.github.io/mm-credito-crm/*",
+    "https://mkconsig.blueservice.app/*"
   ],
-  "background": { "service_worker": "bg.js" },
+  "background": {
+    "service_worker": "bg.js"
+  },
   "content_scripts": [
     {
-      "matches": ["https://paineljob.com.br/*", "https://www.paineljob.com.br/*"],
-      "js": ["infoqualy.js"],
+      "matches": [
+        "https://paineljob.com.br/*",
+        "https://www.paineljob.com.br/*"
+      ],
+      "js": [
+        "infoqualy.js"
+      ],
       "all_frames": true,
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://andersonluiznegocios-code.github.io/mm-credito-crm/*"],
-      "js": ["mm.js"],
+      "matches": [
+        "https://andersonluiznegocios-code.github.io/mm-credito-crm/*"
+      ],
+      "js": [
+        "mm.js"
+      ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://mkconsig.blueservice.app/*"
+      ],
+      "js": [
+        "credbase.js"
+      ],
+      "run_at": "document_idle"
     }
   ]
 }

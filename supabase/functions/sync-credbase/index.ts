@@ -1,8 +1,6 @@
 // Robô CredBase → Sistema MM
-// Entra no CredBase (MK Consig) com o login do Anderson, lê a listagem de contratos da filial MM
-// e manda para o banco (função sis_credbase_aplicar), que vincula pelo CPF/banco/valor/data e atualiza as esteiras.
-// Segredos necessários (Supabase → Edge Functions → Secrets): CREDBASE_USUARIO, CREDBASE_SENHA.
-// O agendamento (pg_cron) manda a chave da tabela sis_robo_segredo no cabeçalho x-sync-secret.
+// Modo principal (extensão): a extensão da MM lê a listagem pela sessão do CredBase aberta no Chrome do Anderson
+// e manda as linhas pelo sistema MM logado. Modo antigo (login próprio) fica como reserva, com o agendamento desligado.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { DOMParser } from "npm:linkedom@0.18.5";
 
@@ -181,6 +179,35 @@ Deno.serve(async (req) => {
     const { data: ok } = await quem.rpc("sis_pode", { p_chave: "esteira_mover" });
     if (!ok) return resp({ error: "Sem permissão" }, 403);
     origem = "manual";
+  }
+
+  // Modo extensão: a extensão da MM leu a listagem pela sessão do CredBase aberta no Chrome do Anderson
+  // e mandou as linhas prontas (via sistema MM logado). Não faz login no CredBase, então não derruba a sessão dele.
+  let corpo: any = {};
+  try { corpo = await req.json(); } catch (_) { corpo = {}; }
+  if (Array.isArray(corpo?.linhas)) {
+    try {
+      const linhas = corpo.linhas.slice(0, 3000).filter((l: any) => l && /^\d+$/.test(String(l.cb_id || "")) && /\d{11}/.test(String(l.cpf || "").replace(/\D/g, "")));
+      if (!linhas.length) return resp({ error: "Nenhuma linha válida" }, 400);
+      const { data, error } = await adm.rpc("sis_credbase_aplicar", { p_linhas: linhas, p_origem: "extensao" });
+      if (error) throw error;
+      // lista completa dos em andamento: o que estava vinculado e sumiu da lista provavelmente averbou ou cancelou no CredBase
+      let sumiram = 0;
+      if (corpo.completo === true) {
+        const ids = linhas.map((l: any) => String(l.cb_id));
+        await adm.from("sis_credbase_contratos").update({ status: "vinculado", obs: null }).in("cb_id", ids).not("contrato_id", "is", null).like("obs", "Saiu da lista%");
+        const { data: lst } = await adm.from("sis_credbase_contratos").select("cb_id").eq("status", "vinculado").eq("situacao", "Iniciado").not("cb_id", "in", `(${ids.join(",")})`);
+        for (const r of lst || []) {
+          await adm.from("sis_credbase_contratos").update({ status: "conferir", obs: "Saiu da lista de em andamento do CredBase: confira se averbou ou cancelou" }).eq("cb_id", r.cb_id);
+          sumiram++;
+        }
+      }
+      return resp({ ok: true, ...data, sumiram });
+    } catch (e) {
+      const msg = String((e as Error)?.message || e).slice(0, 500);
+      await adm.rpc("sis_credbase_erro", { p_erro: msg, p_origem: "extensao" });
+      return resp({ error: msg }, 500);
+    }
   }
 
   const usuario = Deno.env.get("CREDBASE_USUARIO");

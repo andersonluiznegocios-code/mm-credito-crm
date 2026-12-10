@@ -305,6 +305,32 @@ window.addEventListener("message", (e) => {
   receberTelefones(d);
 });
 
+// ---------- Sincronização CredBase pela extensão ----------
+// A extensão lê a listagem do CredBase (sessão aberta no Chrome) e entrega as linhas aqui; este sistema, logado,
+// manda para a função sync-credbase, que atualiza as esteiras. Sem login novo no CredBase.
+let _syncCB = false;
+async function sincronizarCredBase(d) {
+  if (_syncCB || !S.eu || !pode("esteira_mover")) return { erro: "sem permissão ou sem login no sistema MM" };
+  _syncCB = true;
+  try {
+    const { data, error } = await sb.functions.invoke("sync-credbase", { body: { linhas: d.linhas, completo: d.completo === true } });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    if (data?.esteiras_atualizadas) {
+      toast(`🔄 CredBase: ${data.esteiras_atualizadas} esteira(s) atualizada(s).`);
+      if (["inicio", "esteiras", "contratos"].includes(lerRota().nome)) renderRota();
+    }
+    return data;
+  } catch (e) { console.warn("sync CredBase", e); return { erro: String(e?.message || e) }; }
+  finally { _syncCB = false; }
+}
+window.addEventListener("message", async (e) => {
+  const d = e.data;
+  if (!d || d.tipo !== "mm-credbase-linhas" || e.source !== window || d.__mmExt !== true || !Array.isArray(d.linhas)) return;
+  const r = await sincronizarCredBase(d);
+  window.postMessage({ tipo: "mm-credbase-resultado", id: d.id, resultado: r }, location.origin);
+});
+
 // ---------- rotas ----------
 function ir(rota) { location.hash = "#/" + rota; }
 function lerRota() {
