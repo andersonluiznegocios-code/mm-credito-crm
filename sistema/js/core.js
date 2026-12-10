@@ -108,7 +108,7 @@ const MENU = [
     { nome: "Relatórios", itens: [["rel-producao", "Produção (gráficos)", "relatorios"], ["rel-cruzado", "Esteiras x Bancos / Convênios / Vendedores", "relatorios"], ["rel-premios", "Prêmios por Operador", "relatorios"]] },
   ] },
   { id: "crm", ic: "👥", nome: "CRM", grupos: [
-    { nome: "Atendimento e Contatos", itens: [["atendimento", "Iniciar / Registrar Atendimento"], ["agenda", "Agenda"]] },
+    { nome: "Atendimento e Contatos", itens: [["atendimento", "Iniciar / Registrar Atendimento"], ["agenda", "Agenda"], ["busca-telefone", "Busca de Telefone (InfoQualy)"]] },
     { nome: "Relatórios", itens: [["contatos", "Contatos Realizados", "relatorios"]] },
   ] },
   { id: "cfg", ic: "⚙️", nome: "Configurações", grupos: [
@@ -125,7 +125,7 @@ function montarLayout() {
   $("#raiz").innerHTML = `
   <div class="topo">
     <div class="marca" onclick="ir('inicio')"><img src="../logo.png" alt=""> MM CRÉDITO</div>
-    <div class="acoes-topo"><button type="button" onclick="abrirRotinas()">📘 Rotinas de Crédito</button></div>
+    <div class="acoes-topo"><button type="button" onclick="abrirRotinas()">📘 Rotinas de Crédito</button> <button type="button" id="btBuscaTel" onclick="alternarBuscaTel()">🔎 Busca de Telefone</button></div>
     <div class="busca"><input id="buscaCpf" placeholder="Buscar CPF ou nº contrato" onkeydown="if(event.key==='Enter')buscaGlobal(this.value)"></div>
     <div class="sino" id="sino" onclick="abrirAvisos()" title="Avisos dos seus contratos">🔔<span id="sinoN"></span></div>
     <div class="usuario" onclick="editarMeuPerfil()" style="cursor:pointer" title="Minha foto e frase do ranking"><span id="avatarTopo">${fotoHTML(S.eu, "rk-foto topo-img")}</span> Usuário: <b>${esc(S.eu.nome)}</b> · ${esc(PERFIS[S.eu.perfil])}</div>
@@ -137,7 +137,14 @@ function montarLayout() {
   </div>
   <div class="submenu" id="submenu"></div>
   <div class="conteudo" id="conteudo"></div>
-  <div class="rodape">MM Crédito Consignado · Sistema de Gestão</div>`;
+  <div class="rodape">MM Crédito Consignado · Sistema de Gestão</div>
+  <div class="painel-busca" id="painelBusca">
+    <div class="pb-cab"><b>🔎 Busca de Telefone · InfoQualy</b>
+      <span><button type="button" onclick="larguraBuscaTel()" title="Aumentar / diminuir">↔</button>
+      <button type="button" onclick="window.open(INFOQUALY_URL, 'infoqualy', 'width=1100,height=800')" title="Abrir numa janela separada">↗ Janela</button>
+      <button type="button" onclick="alternarBuscaTel(false)" title="Fechar (a sessão continua aberta)">✕</button></span></div>
+    <div class="pb-corpo" id="pbCorpo"></div>
+  </div>`;
   document.addEventListener("click", (e) => {
     const sm = $("#submenu");
     if (sm.classList.contains("visivel") && !sm.contains(e.target) && !$("#lateral").contains(e.target)) sm.classList.remove("visivel");
@@ -203,6 +210,24 @@ function datasCB(raiz = document) {
 }
 new MutationObserver(() => datasCB()).observe(document.documentElement, { childList: true, subtree: true });
 document.addEventListener("DOMContentLoaded", () => datasCB());
+
+// ---------- Busca de Telefone (InfoQualy) em painel lateral ----------
+// O painel fica fora da área de conteúdo, então continua logado enquanto o operador navega pelo sistema.
+const INFOQUALY_URL = "https://paineljob.com.br/client/login.php";
+function alternarBuscaTel(abrir) {
+  const pn = $("#painelBusca"); if (!pn) return;
+  const vai = abrir === undefined ? !pn.classList.contains("aberto") : abrir;
+  if (vai && !$("#pbCorpo").firstChild) $("#pbCorpo").innerHTML = `<iframe src="${INFOQUALY_URL}" title="InfoQualy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+    <div class="pb-dica">Não conseguiu entrar aqui? Use <a href="javascript:void 0" onclick="window.open(INFOQUALY_URL,'infoqualy','width=1100,height=800')">↗ abrir em janela</a>.</div>`;
+  pn.classList.toggle("aberto", vai);
+  document.body.classList.toggle("com-busca", vai);
+  $("#btBuscaTel")?.classList.toggle("ativo", vai);
+}
+function larguraBuscaTel() { $("#painelBusca").classList.toggle("largo"); document.body.classList.toggle("busca-larga"); }
+async function copiarTexto(t, rotulo = "Copiado") {
+  try { await navigator.clipboard.writeText(t); toast(`${rotulo}: ${t}`); }
+  catch { const a = document.createElement("textarea"); a.value = t; document.body.append(a); a.select(); document.execCommand("copy"); a.remove(); toast(`${rotulo}: ${t}`); }
+}
 
 // ---------- rotas ----------
 function ir(rota) { location.hash = "#/" + rota; }
@@ -279,6 +304,11 @@ async function abrirRotinas() {
   }).join("");
   modal("Rotinas de Crédito", html || '<div class="vazio">Nenhum convênio cadastrado.</div>', [], true);
 }
+
+Rotas["busca-telefone"] = { modulo: "crm", titulo: "Busca de Telefone", trilha: "CRM >> Busca de Telefone", render(el) {
+  el.innerHTML = '<div class="vazio">A busca do InfoQualy abriu no painel à direita. Ela fica aberta enquanto você navega pelo sistema (botão 🔎 Busca de Telefone no topo).</div>';
+  alternarBuscaTel(true);
+} };
 
 // ---------- tela inicial ----------
 Rotas.inicio = {
