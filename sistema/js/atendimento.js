@@ -86,7 +86,7 @@ Rotas.cliente = {
       <div class="painel"><table class="form">
         <tr><th>Cliente</th><td><b style="font-size:15px">${esc(cli.nome || "(sem nome)")}</b></td><th style="width:120px">Convênio(s)</th><td>${vinculos.map((v) => esc(nomeDe("convenios", v.convenio_id))).join(", ") || "-"}</td></tr>
         <tr><th>CPF</th><td>${cpfFmt(cli.cpf)}</td><th>Nascimento</th><td>${dt(cli.nascimento)}${idade !== null ? ` (${idade} anos)` : ""}</td></tr>
-        <tr><th>Telefones</th><td colspan="3">${(cli.telefones || []).map((t) => `<a href="https://wa.me/55${esc(t)}" target="_blank" rel="noopener" class="tag" style="margin-right:6px">📱 ${esc(t)}</a>`).join("") || "-"}</td></tr>
+        <tr><th>Telefones</th><td colspan="3">${(cli.telefones || []).map((t) => `<a href="https://wa.me/55${esc(t)}" target="_blank" rel="noopener" class="tag" style="margin-right:6px">📱 ${esc(t)}</a>`).join("") || "-"} <button type="button" class="btn mostarda" style="padding:2px 10px;font-size:12px;margin-left:6px" onclick="buscarTelefones(${cli.id}, '${esc(cli.cpf)}', '${esc((cli.nome || "").replace(/'/g, ""))}')">🔎 Buscar telefone</button></td></tr>
       </table></div>
       ${cc ? painelTabulacao(cc) : ""}
       <div class="abas">${[["atendimento", "Atendimento Principal"], ["simulacao", "Mensalidade e Simulações"], ["operacoes", "Operações"], ["cadastro", "Cadastro"], ["contatos", "Histórico de Contatos"]].map(([k, n]) => `<button class="${k === aba ? "ativa" : ""}" onclick="ir('${linkAba(k)}')">${n}</button>`).join("")}</div>

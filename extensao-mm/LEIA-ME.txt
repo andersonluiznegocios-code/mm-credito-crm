@@ -1,0 +1,14 @@
+EXTENSÃO MM CRÉDITO – BUSCA DE TELEFONE
+
+Instalar (uma vez em cada computador):
+1. Descompacte o arquivo extensao-mm.zip numa pasta fixa (ex.: Documentos\extensao-mm). Não apague a pasta depois.
+2. No Chrome, abra:  chrome://extensions
+3. Ligue "Modo do desenvolvedor" (canto superior direito).
+4. Clique em "Carregar sem compactação" e escolha a pasta extensao-mm.
+5. Fixe o ícone da MM na barra (peça de quebra-cabeça > alfinete), opcional.
+
+Usar:
+1. No sistema da MM, abra a ficha do cliente e clique em "🔎 Buscar telefone".
+2. O InfoQualy abre do lado direito. O CPF já vai copiado (e preenchido, se o campo de CPF aparecer). Faça a busca.
+3. Na tela de resultado, clique no botão amarelo "📲 Enviar para MM".
+4. Volte ao sistema da MM: aparece a lista de telefones. Marque os que quer e clique em "Salvar no cadastro".

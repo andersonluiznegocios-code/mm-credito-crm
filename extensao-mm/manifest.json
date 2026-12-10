@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "MM Crédito – Busca de Telefone",
+  "version": "1.0.0",
+  "description": "Envia os telefones encontrados no InfoQualy direto para o cadastro do cliente no sistema da MM Crédito.",
+  "icons": { "48": "icon.png", "128": "icon.png" },
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://paineljob.com.br/*",
+    "https://www.paineljob.com.br/*",
+    "https://andersonluiznegocios-code.github.io/mm-credito-crm/*"
+  ],
+  "background": { "service_worker": "bg.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://paineljob.com.br/*", "https://www.paineljob.com.br/*"],
+      "js": ["infoqualy.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://andersonluiznegocios-code.github.io/mm-credito-crm/*"],
+      "js": ["mm.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

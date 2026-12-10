@@ -242,6 +242,69 @@ async function copiarTexto(t, rotulo = "Copiado") {
   catch { const a = document.createElement("textarea"); a.value = t; document.body.append(a); a.select(); document.execCommand("copy"); a.remove(); toast(`${rotulo}: ${t}`); }
 }
 
+// ---------- Busca de telefone: recebe os números enviados pela extensão "MM Crédito – Busca de Telefone" ----------
+// Fluxo: ficha do cliente > 🔎 Buscar telefone > InfoQualy abre (CPF copiado/preenchido) > "Enviar para MM" > telefones caem aqui.
+function buscarTelefones(id, cpf, nome) {
+  const pend = { id, cpf: soDig(cpf).padStart(11, "0"), nome, ts: Date.now() };
+  S.buscaTel = pend;
+  try { localStorage.setItem("mmBuscaTel", JSON.stringify(pend)); } catch {}
+  document.dispatchEvent(new CustomEvent("mm-busca-tel", { detail: JSON.stringify(pend) })); // a extensão guarda o CPF para preencher no InfoQualy
+  copiarTexto(pend.cpf, "CPF copiado");
+  abrirJanelaBusca();
+  if (!document.documentElement.dataset.mmExt) toast("Dica: instale a extensão MM no Chrome para os telefones voltarem sozinhos para cá.");
+}
+function normTelefone(t) {
+  let d = soDig(t);
+  if ((d.length === 12 || d.length === 13) && d.startsWith("55")) d = d.slice(2);
+  if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+  if (d.length !== 10 && d.length !== 11) return null;
+  const ddd = Number(d.slice(0, 2)); if (ddd < 11 || ddd > 99 || d[1] === "0") return null;
+  if (d.length === 11 && d[2] !== "9") return null; // celular tem 9 na frente
+  if (d.length === 10 && !/[2-5]/.test(d[2])) return null; // fixo começa com 2 a 5
+  return d;
+}
+let _recebendoTel = false;
+async function receberTelefones(dados) {
+  if (_recebendoTel) return; _recebendoTel = true;
+  try {
+    const pend = S.buscaTel || (() => { try { return JSON.parse(localStorage.getItem("mmBuscaTel") || "null"); } catch { return null; } })();
+    const cpfMsg = dados.cpf ? soDig(dados.cpf).padStart(11, "0") : "";
+    const cpf = cpfMsg || pend?.cpf;
+    if (!cpf) return toast("Recebi telefones do InfoQualy, mas não sei de qual cliente. Clique em 🔎 Buscar telefone na ficha do cliente primeiro.", "erro");
+    const [cli] = await q(sb.from("sis_clientes").select("id, cpf, nome, telefones").eq("cpf", cpf).limit(1));
+    if (!cli) return toast(`CPF ${cpfFmt(cpf)} não está cadastrado no sistema da MM.`, "erro");
+    const atuais = cli.telefones || [];
+    const achados = [...new Set((dados.telefones || []).map(normTelefone).filter((t) => t && t !== cli.cpf))];
+    if (!achados.length) return toast("Não achei telefones nessa tela do InfoQualy. Abra o resultado da busca e clique em Enviar para MM de novo.", "erro");
+    const aviso = cpfMsg && pend?.cpf && cpfMsg !== pend.cpf ? `<p style="color:#c62828"><b>Atenção:</b> o CPF da tela do InfoQualy (${cpfFmt(cpfMsg)}) é diferente do cliente que você estava buscando. Os telefones vão para o CPF do InfoQualy.</p>` : "";
+    const lin = achados.map((t) => { const ja = atuais.includes(t); return `<label style="display:block;padding:4px 0;border-bottom:1px dotted var(--linha)"><input type="checkbox" class="telNovo" value="${t}" ${ja ? "disabled" : "checked"}> <b>${t.length === 11 ? `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}` : `(${t.slice(0, 2)}) ${t.slice(2, 6)}-${t.slice(6)}`}</b> ${t.length === 11 ? "📱 celular" : "☎️ fixo"} ${ja ? '<span class="muted">· já cadastrado</span>' : ""}</label>`; }).join("");
+    const novos = achados.filter((t) => !atuais.includes(t)).length;
+    const m = modal("📲 Telefones do InfoQualy", `<p><b>${esc(cli.nome || "")}</b> · CPF ${cpfFmt(cli.cpf)}</p>${aviso}<p class="muted">${achados.length} telefone(s) encontrado(s), ${novos} novo(s). Marque os que vão para o cadastro:</p>${lin}`, [
+      { texto: "Cancelar", classe: "claro", acao: () => true },
+      { texto: "Salvar no cadastro", classe: "mostarda", acao: async (f) => {
+        const sel = $$(".telNovo:checked", f).map((c) => c.value);
+        if (!sel.length) return true;
+        const [atual] = await q(sb.from("sis_clientes").select("telefones").eq("id", cli.id));
+        const lista = [...(atual?.telefones || [])]; sel.forEach((t) => { if (!lista.includes(t)) lista.push(t); });
+        await q(sb.from("sis_clientes").update({ telefones: lista }).eq("id", cli.id));
+        toast(`${sel.length} telefone(s) salvo(s) no cadastro de ${cli.nome || "cliente"}.`);
+        if (lerRota().nome === "cliente") renderRota();
+      } },
+    ]);
+    window.focus();
+  } finally { _recebendoTel = false; }
+}
+window.addEventListener("message", (e) => {
+  const d = e.data;
+  if (!d || d.tipo !== "mm-infoqualy-telefones") return;
+  const daJanela = e.origin === "https://paineljob.com.br" || e.origin === "https://www.paineljob.com.br";
+  const daExtensao = e.source === window && d.__mmExt === true;
+  if (!daJanela && !daExtensao) return;
+  if (d.id && d.id === window.__ultimoEnvioTel) return; // mesmo envio chegando pelos dois caminhos
+  window.__ultimoEnvioTel = d.id;
+  receberTelefones(d);
+});
+
 // ---------- rotas ----------
 function ir(rota) { location.hash = "#/" + rota; }
 function lerRota() {
