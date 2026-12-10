@@ -140,8 +140,8 @@ const ContratoAbas = {
 
     if (sub === "valores") {
       // só as tabelas do banco + convênio + produto do contrato (a atual fica na lista mesmo se for de outro convênio)
-      const tabsDe = (b) => S.cache.tabelas.filter((t) => String(t.banco_id) === String(b) && (t.ativo || String(t.id) === String(c.tabela_id))
-        && (!c.convenio_id || !t.convenio_id || String(t.convenio_id) === String(c.convenio_id)) && (!c.produto || !t.produto || t.produto === c.produto || String(t.id) === String(c.tabela_id)))
+      const tabsDe = (b) => S.cache.tabelas.filter((t) => String(t.id) === String(c.tabela_id) || (String(t.banco_id) === String(b) && t.ativo
+        && (!c.convenio_id || !t.convenio_id || String(t.convenio_id) === String(c.convenio_id)) && (!c.produto || !t.produto || t.produto === c.produto)))
         .sort((a, b2) => a.nome.localeCompare(b2.nome, "pt-BR", { numeric: true }));
       const tabs = tabsDe(c.banco_id);
       corpo.innerHTML = `<table class="form">
