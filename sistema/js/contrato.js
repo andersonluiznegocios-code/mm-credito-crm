@@ -139,15 +139,20 @@ const ContratoAbas = {
     }
 
     if (sub === "valores") {
-      const tabs = S.cache.tabelas.filter((t) => String(t.banco_id) === String(c.banco_id));
+      // só as tabelas do banco + convênio + produto do contrato (a atual fica na lista mesmo se for de outro convênio)
+      const tabsDe = (b) => S.cache.tabelas.filter((t) => String(t.banco_id) === String(b) && (t.ativo || String(t.id) === String(c.tabela_id))
+        && (!c.convenio_id || !t.convenio_id || String(t.convenio_id) === String(c.convenio_id)) && (!c.produto || !t.produto || t.produto === c.produto || String(t.id) === String(c.tabela_id)))
+        .sort((a, b2) => a.nome.localeCompare(b2.nome, "pt-BR", { numeric: true }));
+      const tabs = tabsDe(c.banco_id);
       corpo.innerHTML = `<table class="form">
         <tr><th>Banco</th><td><select class="campo" id="vBanco">${opcoes(S.cache.bancos.filter((b) => b.opera), c.banco_id)}</select></td></tr>
         <tr><th>Tabela</th><td><select class="campo" id="vTab">${opcoes(tabs, c.tabela_id, "Selecione uma tabela")}</select></td></tr>
         <tr><th>Prazo</th><td><select class="campo" id="vPrazo"></select></td></tr>
         <tr><th>Fator da tabela</th><td><input class="campo" id="vFator" value="${c.fator ?? ""}"> <span class="muted">preenchido pela tabela; pode ajustar</span></td></tr>
         <tr><th>Quitações</th><td><b id="vQuit">${brl(c.quitacoes)}</b> <span class="muted">(soma dos saldos das dívidas abaixo)</span></td></tr>
-        <tr><th>Liberação</th><td><input class="campo peq" id="vLib" value="${brl(c.liberacao)}"></td></tr>
-        <tr><th>Total</th><td><b id="vTot"></b></td></tr><tr><th>Parcela</th><td><b id="vParc"></b></td></tr>
+        <tr><th>Parcela</th><td><input class="campo peq" id="vParc" value="${brl(c.parcela)}"> <span class="muted">fica fixa: ao trocar tabela, prazo ou saldo, o sistema recalcula o total e o troco (igual ao CredBase)</span></td></tr>
+        <tr><th>Total</th><td><b id="vTot"></b> <span class="muted">= parcela ÷ fator</span></td></tr>
+        <tr><th>Liberação (troco)</th><td><input class="campo peq" id="vLib" value="${brl(c.liberacao)}"> <span class="muted">= total − quitações; se digitar o troco, a parcela é recalculada</span></td></tr>
       </table>
       <h3 style="color:var(--marinho);margin:14px 0 6px">Credores e quitações</h3>
       <table class="grade"><thead><tr><th>Credor</th><th>Cód. contrato</th><th>Tipo quitação</th><th class="num">Prestação</th><th class="num">Saldo devedor</th><th>Situação</th><th>Vencimento boleto</th><th>Linha digitável</th><th></th></tr></thead><tbody id="vDiv">
@@ -161,12 +166,32 @@ const ContratoAbas = {
       const prazos = () => S.cache.prazos.filter((x) => String(x.tabela_id) === $("#vTab").value);
       const fillPrazo = (manter) => { $("#vPrazo").innerHTML = prazos().map((x) => `<option value="${x.prazo}" data-f="${x.fator ?? ""}" ${manter && x.prazo === c.prazo ? "selected" : ""}>${x.prazo} meses</option>`).join("") || '<option value="">-</option>'; };
       const somaQuit = () => $$("#vDiv tr").filter((r) => !r.dataset.del).reduce((s, r) => s + num($('[data-k="saldo_devedor"]', r).value), 0);
-      const recalc = () => { const Q = somaQuit(), T = Q + num($("#vLib").value), F = Number(String($("#vFator").value).replace(",", ".")) || 0; $("#vQuit").textContent = brl(Q); $("#vTot").textContent = brl(T); $("#vParc").textContent = F ? brl(Math.round(T * F * 100) / 100) : "-"; };
+      const r2 = (x) => Math.round(x * 100) / 100;
+      const fator = () => Number(String($("#vFator").value).replace(",", ".")) || 0;
+      // modo "parcela" (padrão, igual ao CredBase): parcela fixa → total = parcela ÷ fator → troco = total − quitações
+      // modo "troco": o usuário digitou o troco → total = quitações + troco → parcela = total × fator
+      let modo = "parcela";
+      const recalc = () => {
+        const Q = somaQuit(), F = fator();
+        $("#vQuit").textContent = brl(Q);
+        if (modo === "parcela") {
+          const P = num($("#vParc").value);
+          if (P > 0 && F > 0) { const T = r2(P / F); $("#vTot").textContent = brl(T); $("#vLib").value = brl(r2(T - Q)); }
+          else $("#vTot").textContent = "-";
+        } else {
+          const T = r2(Q + num($("#vLib").value)); $("#vTot").textContent = brl(T);
+          if (F > 0) $("#vParc").value = brl(r2(T * F));
+        }
+        $("#vLib").style.color = num($("#vLib").value) < 0 ? "var(--perigo)" : "";
+      };
       fillPrazo(true);
-      $("#vBanco").onchange = () => { $("#vTab").innerHTML = opcoes(S.cache.tabelas.filter((t) => t.banco_id == $("#vBanco").value), "", "Selecione uma tabela"); fillPrazo(); $("#vFator").value = ""; recalc(); };
+      $("#vBanco").onchange = () => { $("#vTab").innerHTML = opcoes(tabsDe($("#vBanco").value), "", "Selecione uma tabela"); fillPrazo(); $("#vFator").value = ""; modo = "parcela"; recalc(); };
       $("#vTab").onchange = () => { fillPrazo(); $("#vPrazo").onchange(); };
-      $("#vPrazo").onchange = () => { const f = $("#vPrazo").selectedOptions[0]?.dataset.f; if (f) $("#vFator").value = f; recalc(); };
-      el.addEventListener("input", recalc);
+      $("#vPrazo").onchange = () => { const f = $("#vPrazo").selectedOptions[0]?.dataset.f; if (f) $("#vFator").value = f; modo = "parcela"; recalc(); };
+      $("#vParc").addEventListener("input", () => { modo = "parcela"; });
+      $("#vLib").addEventListener("input", () => { modo = "troco"; });
+      $("#vFator").addEventListener("input", () => { modo = "parcela"; });
+      el.addEventListener("input", recalc); // mudou dívida/saldo: no modo parcela, mantém a parcela e recalcula o troco
       recalc();
       if (!ro) {
         $("#vAddDiv").onclick = () => { $("#vDiv").insertAdjacentHTML("beforeend", `<tr data-div="novo"><td><input class="campo" data-k="banco_credor"></td><td><input class="campo peq" data-k="cod_contrato_credor"></td><td><select class="campo" data-k="tipo_quitacao"><option>BOLETO</option><option>TED</option><option>PIX</option><option>REFIN</option><option>PORTABILIDADE</option></select></td><td><input class="campo peq" data-k="prestacao"></td><td><input class="campo peq" data-k="saldo_devedor"></td><td><select class="campo" data-k="situacao"><option value="em_andamento">Em andamento</option><option value="quitada">Quitada</option><option value="descartada">Descartada</option></select></td><td><input type="date" class="campo" data-k="boleto_vencimento"></td><td><input class="campo" data-k="boleto_linha"></td><td></td></tr>`); };
@@ -180,7 +205,9 @@ const ContratoAbas = {
               if (!d.banco_credor) continue;
               if (id === "novo") await q(sb.from("sis_contrato_dividas").insert({ ...d, contrato_id: c.id })); else await q(sb.from("sis_contrato_dividas").update(d).eq("id", id));
             }
-            await salvar({ banco_id: Number($("#vBanco").value) || null, tabela_id: Number($("#vTab").value) || null, prazo: Number($("#vPrazo").value) || null, fator: Number(String($("#vFator").value).replace(",", ".")) || null, quitacoes: somaQuit(), liberacao: num($("#vLib").value) });
+            recalc();
+            if (num($("#vLib").value) < 0 && !(await confirmar("O troco ficou negativo (as quitações passam do total). Salvar assim mesmo?"))) return;
+            await salvar({ banco_id: Number($("#vBanco").value) || null, tabela_id: Number($("#vTab").value) || null, prazo: Number($("#vPrazo").value) || null, fator: fator() || null, quitacoes: somaQuit(), liberacao: num($("#vLib").value) });
           } catch (e) { erro(e); }
         };
       }
