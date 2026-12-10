@@ -40,9 +40,9 @@ Rotas.contratos = {
         ${ck("fTab", S.cache.tabelas.map((t) => ({ id: t.id, nome: nomeDe("bancos", t.banco_id) + " · " + t.nome + " · " + (PRODUTO[t.produto] || "") })), tabSel)}
         <div class="sec">Datas</div>
         <div class="datas">
-          <div><b>Data início</b><br>Inicial <input type="date" class="campo" id="fDe" value="${esc(p.de || "")}" style="min-width:0"><br>Final <input type="date" class="campo" id="fAte" value="${esc(p.ate || "")}" style="min-width:0"></div>
-          <div><b>Data averbação</b><br>Inicial <input type="date" class="campo" id="fAvDe" value="${esc(p.avde || "")}" style="min-width:0"><br>Final <input type="date" class="campo" id="fAvAte" value="${esc(p.avate || "")}" style="min-width:0"></div>
-          <div><b>Data liberação</b><br>Inicial <input type="date" class="campo" id="fLbDe" value="${esc(p.lbde || "")}" style="min-width:0"><br>Final <input type="date" class="campo" id="fLbAte" value="${esc(p.lbate || "")}" style="min-width:0"></div>
+          <div><b>Data início</b><br>Inicial: <input type="date" class="campo" id="fDe" value="${esc(p.de || "")}" style="min-width:0"> Final: <input type="date" class="campo" id="fAte" value="${esc(p.ate || "")}" style="min-width:0"></div>
+          <div><b>Data averbação</b><br>Inicial: <input type="date" class="campo" id="fAvDe" value="${esc(p.avde || "")}" style="min-width:0"> Final: <input type="date" class="campo" id="fAvAte" value="${esc(p.avate || "")}" style="min-width:0"></div>
+          <div><b>Data liberação</b><br>Inicial: <input type="date" class="campo" id="fLbDe" value="${esc(p.lbde || "")}" style="min-width:0"> Final: <input type="date" class="campo" id="fLbAte" value="${esc(p.lbate || "")}" style="min-width:0"></div>
         </div>
         <div class="sec">Vendedor / Comissão</div>
         <table>

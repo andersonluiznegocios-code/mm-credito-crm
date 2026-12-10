@@ -158,6 +158,52 @@ function abrirModulo(id) {
   sm.classList.add("visivel");
 }
 
+// ---------- campos de data no padrão CredBase: [📅] dd/mm/aaaa ----------
+// Troca todo <input type="date"> por um campo texto com máscara dd/mm/aaaa + botão de calendário.
+// O input original continua na página (escondido, mesmo id), então o resto do código segue lendo .value em AAAA-MM-DD.
+const ICONE_CAL = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M3 10h18" stroke="currentColor" stroke-width="2"/><path d="M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="7" y="13" width="3" height="3" fill="currentColor"/><rect x="14" y="13" width="3" height="3" fill="currentColor"/></svg>';
+const _valorInput = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+function isoParaBr(v) { return v && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10).split("-").reverse().join("/") : ""; }
+function dataValida(iso) { const d = new Date(iso + "T12:00:00"); return !isNaN(d) && d.toISOString().slice(0, 10) === iso; }
+function mascaraData(dig) { return dig.length > 4 ? `${dig.slice(0, 2)}/${dig.slice(2, 4)}/${dig.slice(4)}` : dig.length > 2 ? `${dig.slice(0, 2)}/${dig.slice(2)}` : dig; }
+function datasCB(raiz = document) {
+  raiz.querySelectorAll('input[type="date"]:not([data-cb])').forEach((nat) => {
+    nat.dataset.cb = "1";
+    const caixa = document.createElement("span"); caixa.className = "data-cb";
+    const bt = document.createElement("button"); bt.type = "button"; bt.className = "data-cb-btn"; bt.title = "Abrir calendário"; bt.innerHTML = ICONE_CAL; bt.tabIndex = -1;
+    const tx = document.createElement("input"); tx.type = "text"; tx.className = (nat.className || "") + " data-cb-txt"; tx.placeholder = "dd/mm/aaaa"; tx.maxLength = 10; tx.inputMode = "numeric"; tx.autocomplete = "off";
+    if (nat.disabled) tx.disabled = bt.disabled = true;
+    if (nat.readOnly) tx.readOnly = true;
+    nat.parentNode.insertBefore(caixa, nat); caixa.append(bt, tx, nat);
+    nat.classList.add("data-cb-nativo"); nat.tabIndex = -1;
+    tx.value = isoParaBr(_valorInput.get.call(nat));
+    // se algum código trocar o valor do campo original, o texto acompanha
+    Object.defineProperty(nat, "value", { configurable: true, get() { return _valorInput.get.call(this); }, set(v) { _valorInput.set.call(this, v); tx.value = isoParaBr(_valorInput.get.call(this)); tx.classList.remove("erro"); } });
+    const avisar = () => { nat.dispatchEvent(new Event("input", { bubbles: true })); nat.dispatchEvent(new Event("change", { bubbles: true })); };
+    const gravar = (iso) => { _valorInput.set.call(nat, iso); avisar(); };
+    tx.addEventListener("input", () => {
+      const dig = tx.value.replace(/\D/g, "").slice(0, 8);
+      tx.value = mascaraData(dig);
+      if (dig.length === 8) {
+        const iso = `${dig.slice(4)}-${dig.slice(2, 4)}-${dig.slice(0, 2)}`;
+        if (dataValida(iso)) { tx.classList.remove("erro"); if (nat.value !== iso) gravar(iso); } else tx.classList.add("erro");
+      } else { tx.classList.remove("erro"); if (!dig.length && nat.value) gravar(""); }
+    });
+    tx.addEventListener("blur", () => {
+      let dig = tx.value.replace(/\D/g, "");
+      if (dig.length === 4) dig += new Date().getFullYear();          // 10/12 -> 10/12/ano atual
+      else if (dig.length === 6) dig = dig.slice(0, 4) + "20" + dig.slice(4); // 10/12/26 -> 10/12/2026
+      if (dig.length === 8) { tx.value = mascaraData(dig); tx.dispatchEvent(new Event("input")); }
+      else if (dig.length) tx.classList.add("erro");
+    });
+    tx.addEventListener("keydown", (e) => { if (e.key === "Enter") tx.blur(); if (e.key.toLowerCase() === "h" && !tx.value) { e.preventDefault(); const h = new Date(); tx.value = mascaraData(String(h.getDate()).padStart(2, "0") + String(h.getMonth() + 1).padStart(2, "0") + h.getFullYear()); tx.dispatchEvent(new Event("input")); } });
+    nat.addEventListener("change", () => { const br = isoParaBr(_valorInput.get.call(nat)); if (tx.value !== br && (br || tx.value.length === 10)) tx.value = br; });
+    bt.onclick = () => { if (bt.disabled) return; try { nat.showPicker(); } catch { nat.focus(); } };
+  });
+}
+new MutationObserver(() => datasCB()).observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener("DOMContentLoaded", () => datasCB());
+
 // ---------- rotas ----------
 function ir(rota) { location.hash = "#/" + rota; }
 function lerRota() {
@@ -245,7 +291,10 @@ Rotas.inicio = {
     const ativos = contratos.filter((c) => c.situacao !== "cancelado");
     const prodMes = ativos.reduce((s, c) => s + Number(c.total), 0);
     const hojeC = ativos.filter((c) => new Date(c.criado_em) >= hoje);
-    const averb = contratos.filter((c) => c.situacao === "averbado");
+    // averbados do mês = averbados com data de averbação neste mês (mesmo que o contrato tenha começado antes)
+    const iniMesLocal = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-01`;
+    let qa = sb.from("sis_contratos").select("id, total").eq("situacao", "averbado").gte("averbacao_data", iniMesLocal);
+    const averb = await q(qa);
     const devolvidos = await q(sb.from("sis_contratos").select("id", { count: "exact", head: true }).eq("devolvido", true));
     const agenda = await q(sb.from("sis_campanha_clientes").select("id", { count: "exact", head: true }).eq("operador_id", S.eu.id).eq("encerrado", false).not("proxima_tentativa", "is", null).lte("proxima_tentativa", new Date().toISOString()));
     const minhasOps = await q(sb.from("sis_operacoes").select("*, sis_clientes(nome, cpf)").or(`operador_id.eq.${S.eu.id},vendedor_id.eq.${S.eu.id}`).order("id", { ascending: false }).limit(8));
@@ -261,7 +310,7 @@ Rotas.inicio = {
       <div class="grid4" style="margin-bottom:16px">
         <div class="kpi"><div class="rot">Produção do mês</div><div class="val">${rs(prodMes)}</div></div>
         <div class="kpi mostarda"><div class="rot">Contratos hoje</div><div class="val">${hojeC.length} · ${rs(hojeC.reduce((s, c) => s + Number(c.total), 0))}</div></div>
-        <div class="kpi verde"><div class="rot">Averbados no mês</div><div class="val">${averb.length}</div></div>
+        <div class="kpi verde" style="cursor:pointer" onclick="ir('contratos?sit=averbado&avde=${iniMesLocal}')" title="Ver os averbados do mês"><div class="rot">Averbados no mês</div><div class="val">${averb.length} · ${rs(averb.reduce((s, c) => s + Number(c.total), 0))}</div></div>
         <div class="kpi vermelho"><div class="rot">Devolvidos p/ ajuste</div><div class="val">${devolvidos}</div></div>
       </div>
       <div class="grid2">
