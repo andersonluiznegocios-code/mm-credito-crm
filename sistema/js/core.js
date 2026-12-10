@@ -141,7 +141,7 @@ function montarLayout() {
   <div class="painel-busca" id="painelBusca">
     <div class="pb-cab"><b>🔎 Busca de Telefone · InfoQualy</b>
       <span><button type="button" onclick="larguraBuscaTel()" title="Aumentar / diminuir">↔</button>
-      <button type="button" onclick="window.open(INFOQUALY_URL, 'infoqualy', 'width=1100,height=800')" title="Abrir numa janela separada">↗ Janela</button>
+      <button type="button" onclick="abrirJanelaBusca()" title="Abrir numa janela separada">↗ Janela</button>
       <button type="button" onclick="alternarBuscaTel(false)" title="Fechar (a sessão continua aberta)">✕</button></span></div>
     <div class="pb-corpo" id="pbCorpo"></div>
   </div>`;
@@ -214,11 +214,24 @@ document.addEventListener("DOMContentLoaded", () => datasCB());
 // ---------- Busca de Telefone (InfoQualy) em painel lateral ----------
 // O painel fica fora da área de conteúdo, então continua logado enquanto o operador navega pelo sistema.
 const INFOQUALY_URL = "https://paineljob.com.br/client/login.php";
+// O Chrome bloqueia o login do InfoQualy quando ele está dentro de outro site (cookie de terceiros),
+// então o padrão é abrir numa janela própria encaixada no lado direito da tela.
+// Se o Chrome do operador liberar cookies para paineljob.com.br, dá para usar o painel embutido (localStorage "buscaTelModo" = "painel").
+let _janelaBusca = null;
+function abrirJanelaBusca() {
+  const w = Math.min(760, Math.round(screen.availWidth * 0.42)), h = screen.availHeight;
+  const l = (screen.availLeft || 0) + screen.availWidth - w, t = screen.availTop || 0;
+  if (_janelaBusca && !_janelaBusca.closed) { _janelaBusca.focus(); return; }
+  _janelaBusca = window.open(INFOQUALY_URL, "infoqualy", `popup=yes,width=${w},height=${h},left=${l},top=${t}`);
+  if (!_janelaBusca) toast("O Chrome bloqueou a janela. Libere pop-ups para o sistema da MM (ícone na barra de endereço).", "erro");
+}
 function alternarBuscaTel(abrir) {
+  let modo = "janela"; try { modo = localStorage.getItem("buscaTelModo") || "janela"; } catch {}
+  if (modo !== "painel") { if (abrir !== false) abrirJanelaBusca(); return; }
   const pn = $("#painelBusca"); if (!pn) return;
   const vai = abrir === undefined ? !pn.classList.contains("aberto") : abrir;
-  if (vai && !$("#pbCorpo").firstChild) $("#pbCorpo").innerHTML = `<iframe src="${INFOQUALY_URL}" title="InfoQualy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-    <div class="pb-dica">Não conseguiu entrar aqui? Use <a href="javascript:void 0" onclick="window.open(INFOQUALY_URL,'infoqualy','width=1100,height=800')">↗ abrir em janela</a>.</div>`;
+  if (vai && !$("#pbCorpo").firstChild) $("#pbCorpo").innerHTML = `<iframe src="${INFOQUALY_URL}" title="InfoQualy"></iframe>
+    <div class="pb-dica">Não conseguiu entrar aqui? Use <a href="javascript:void 0" onclick="abrirJanelaBusca()">↗ abrir em janela</a>.</div>`;
   pn.classList.toggle("aberto", vai);
   document.body.classList.toggle("com-busca", vai);
   $("#btBuscaTel")?.classList.toggle("ativo", vai);
@@ -306,7 +319,7 @@ async function abrirRotinas() {
 }
 
 Rotas["busca-telefone"] = { modulo: "crm", titulo: "Busca de Telefone", trilha: "CRM >> Busca de Telefone", render(el) {
-  el.innerHTML = '<div class="vazio">A busca do InfoQualy abriu no painel à direita. Ela fica aberta enquanto você navega pelo sistema (botão 🔎 Busca de Telefone no topo).</div>';
+  el.innerHTML = '<div class="vazio">A busca do InfoQualy abre numa janela do lado direito da tela. Entre com seu login uma vez e deixe a janela aberta enquanto trabalha. Para voltar a ela, use o botão 🔎 Busca de Telefone no topo.<br><br><button class="btn mostarda" onclick="abrirJanelaBusca()">🔎 Abrir Busca de Telefone</button></div>';
   alternarBuscaTel(true);
 } };
 
